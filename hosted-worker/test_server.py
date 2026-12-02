@@ -3,7 +3,7 @@ from io import BytesIO
 import unittest
 from zipfile import ZipFile
 from PIL import Image
-from server import run_sort
+from server import DEFAULT_SORT_COLORS, run_sort
 
 
 class SortTests(unittest.TestCase):
@@ -11,6 +11,36 @@ class SortTests(unittest.TestCase):
         data = BytesIO()
         Image.new("RGB", (4, 4), "red").save(data, format="PNG")
         return {"name": name, "data": base64.b64encode(data.getvalue()).decode("ascii")}
+
+    def test_default_palette(self):
+        self.assertEqual(len(DEFAULT_SORT_COLORS), 16)
+        result = run_sort({"operation": "sort", "files": [
+            self.image("art_" + color.replace(" ", "_") + ".png")
+            for color in DEFAULT_SORT_COLORS
+        ]})
+        self.assertEqual(result["sorted"], 16)
+        with ZipFile(BytesIO(base64.b64decode(result["archive"]))) as archive:
+            for color in DEFAULT_SORT_COLORS:
+                self.assertIn(color + "/art_" + color.replace(" ", "_") + ".png", archive.namelist())
+
+    def test_spaces_underscores_and_moss_alias(self):
+        names = {
+            "Art Moss_green.png": "Deep Moss Green",
+            "Art Moss Green.png": "Deep Moss Green",
+            "Art Deep_Moss_Green.png": "Deep Moss Green",
+            "Art Deep Moss Green.png": "Deep Moss Green",
+            "Art Soft_Olive.png": "Soft Olive",
+            "Art Soft Olive.png": "Soft Olive",
+        }
+        result = run_sort({"operation": "sort", "files": [self.image(name) for name in names]})
+        self.assertEqual(result["sorted"], len(names))
+        with ZipFile(BytesIO(base64.b64decode(result["archive"]))) as archive:
+            for name, folder in names.items():
+                self.assertIn(folder + "/" + name, archive.namelist())
+        # An explicitly supplied Moss Green folder takes priority over its alias.
+        result = run_sort({"operation": "sort", "folders": ["Moss Green", "Deep Moss Green"],
+                           "files": [self.image("Art Moss_green.png")]})
+        self.assertIn("Moss Green/Art Moss_green.png", result["entries"])
 
     def test_sort_and_keep_unmatched(self):
         payload = {"operation": "sort", "folders": ["Red", "Blue"],

@@ -14,7 +14,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "FROGGER"))
-from frogger import run_frogger
+from frogger import DEFAULT_SORT_COLORS, run_frogger
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_BODY = 12 * 1024 * 1024
@@ -33,7 +33,7 @@ def run_sort(payload):
     if not isinstance(payload, dict) or payload.get("operation") != "sort":
         raise ValueError("This hosted worker supports Sort.")
     files = payload.get("files")
-    colors = payload.get("folders")
+    colors = payload.get("folders", list(DEFAULT_SORT_COLORS))
     if not isinstance(files, list) or not 1 <= len(files) <= 20:
         raise ValueError("Choose between 1 and 20 images.")
     if not isinstance(colors, list) or not 1 <= len(colors) <= 30:

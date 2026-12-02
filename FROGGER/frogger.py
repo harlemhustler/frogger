@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from PIL import Image
 
+DEFAULT_SORT_COLORS = ('Baby Blue', 'Black', 'Burnt Brown', 'Burnt Orange', 'Deep Moss Green', 'Deep Purple', 'Gold', 'Grey', 'Lavender', 'Navy Blue', 'Pink', 'Red', 'Soft Olive', 'Teal', 'White', 'Yellow')
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -91,8 +93,17 @@ def run_frogger(root_folder, on_event=None, *, destination_folder=None, job_id=N
         report["skipped"].append(dict(file=str(path), phase=report["phase"], reason=reason))
 
     def match(image):
-        matches = [p for p in folders if f" {normalize(p.name)} " in f" {normalize(image.stem)} "]
-        return max(matches, key=lambda p: len(normalize(p.name)), default=None)
+        name = f" {normalize(image.stem)} "
+        matches = []
+        for folder in folders:
+            color = normalize(folder.name)
+            phrases = [color]
+            if color == "deep moss green":
+                phrases.append("moss green")
+            for phrase in phrases:
+                if f" {phrase} " in name:
+                    matches.append((len(phrase), phrase == color, folder))
+        return max(matches, key=lambda match: (match[0], match[1]))[2] if matches else None
 
     emit("job.started")
     originals = [p for p in entries(root) if source(p)] if sorting else []

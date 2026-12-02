@@ -1,7 +1,8 @@
 (() => {
+  const defaultSortColors = ["Baby Blue", "Black", "Burnt Brown", "Burnt Orange", "Deep Moss Green", "Deep Purple", "Gold", "Grey", "Lavender", "Navy Blue", "Pink", "Red", "Soft Olive", "Teal", "White", "Yellow"];
   for (const scene of document.querySelectorAll('[data-scene="frogger"]')) {
     const panels = [...scene.querySelectorAll('.gorgon-frogger')];
-    const newStep = () => ({operation: '', source: null, destination: null, preview: null, slide: 0, variants: [''], criteriaReady: false});
+    const newStep = () => ({operation: '', source: null, destination: null, preview: null, slide: 0, variants: [...defaultSortColors], criteriaReady: false});
     const steps = [newStep()];
     let active = 0;
     let message = '';
