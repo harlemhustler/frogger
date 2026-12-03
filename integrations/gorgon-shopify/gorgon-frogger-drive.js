@@ -115,17 +115,16 @@
         return element;
       }
       let current, stack = [], busy = false, revision = 0;
-      const up = button('Up', () => { const parent = stack.pop(); if (parent) browse(parent, false); });
       const use = button('Use this folder', () => {
         if (!busy && current) { resolve(current); dialog.close(); }
       });
       use.disabled = true;
       const cancel = button('Cancel', () => dialog.close());
-      actions.append(up, use, cancel);
+      actions.append(use, cancel);
       async function browse(folder, remember = true) {
         const version = ++revision;
         busy = true;
-        use.disabled = up.disabled = true;
+        use.disabled = true;
         status.textContent = 'Loading folders…';
         try {
           const info = await request('/files/' + encodeURIComponent(folder.id) +
@@ -135,16 +134,19 @@
           if (version !== revision || !dialog.open) return;
           if (remember && current) stack.push(current);
           current = {...info, drive: true};
-          location.textContent = info.name;
+          location.replaceChildren(...[...stack, current].map((item, index) =>
+            button(item.name, () => {
+              const path = [...stack, current];
+              stack = path.slice(0, index);
+              browse(item, false);
+            })));
           rows.replaceChildren(...children.map(child => button(child.name, () => browse(child))));
           status.textContent = children.length ? 'Open a subfolder or use the folder shown above.' : 'This folder has no subfolders. You can select it.';
           use.disabled = kind === 'destination' && info.capabilities?.canAddChildren !== true;
           if (use.disabled) status.textContent = 'You can view this folder, but cannot add files to it.';
-          up.disabled = stack.length === 0;
         } catch (error) {
           status.textContent = error.message;
           use.disabled = true;
-          up.disabled = stack.length === 0;
         } finally { busy = false; }
       }
       connect.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;padding:10px;border:0;border-radius:7px';
@@ -285,5 +287,66 @@
       dialog.showModal();
     });
   }
-  window.GorgonFroggerDrive = {chooseFolder, chooseSource, readSource, save};
+  function chooseDestination() {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      dialog.setAttribute('aria-label', 'Choose destination');
+      dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;padding:18px';
+      for (const label of ['Device', 'Google Drive', 'Cancel']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;border:0;border-radius:7px;padding:10px 16px;margin:6px';
+        button.addEventListener('click', async () => {
+          try {
+            if (label === 'Device') {
+              const handle = typeof window.showDirectoryPicker === 'function'
+                ? await window.showDirectoryPicker({mode:'readwrite'}) : null;
+              resolve({device:true, handle, name:handle?.name || 'Device'});
+            } else resolve(label === 'Google Drive' ? {provider:'drive'} : null);
+            dialog.close();
+          } catch (error) {
+            if (error.name !== 'AbortError') {
+              resolve({device:true, name:'Device'});
+              dialog.close();
+            }
+          }
+        });
+        dialog.append(button);
+      }
+      dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
+  async function saveDevice(result, destination) {
+    for (const file of result.outputFiles) {
+      const [folderName, name] = file.path.split('/');
+      const folder = await destination.handle.getDirectoryHandle(folderName, {create:true});
+      const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
+      let candidate = name, counter = 2, handle;
+      while (true) {
+        try {
+          const existing = await folder.getFileHandle(candidate);
+          const old = new Uint8Array(await (await existing.getFile()).arrayBuffer());
+          if (old.length === bytes.length && old.every((value,index)=>value===bytes[index])) {
+            handle = null;
+            break;
+          }
+          const dot = name.lastIndexOf('.');
+          candidate = name.slice(0,dot) + '_' + counter++ + name.slice(dot);
+        } catch (error) {
+          if (error.name !== 'NotFoundError') throw error;
+          handle = await folder.getFileHandle(candidate, {create:true});
+          break;
+        }
+      }
+      if (handle) {
+        const stream = await handle.createWritable();
+        try { await stream.write(bytes); await stream.close(); }
+        catch(error) { await stream.abort().catch(()=>{}); throw error; }
+      }
+    }
+  }
+  window.GorgonFroggerDrive = {chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

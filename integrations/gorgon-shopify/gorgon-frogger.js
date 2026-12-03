@@ -19,7 +19,7 @@
       const folders = {source: sourceFor(active), destination: step.destination};
       for (const panel of panels) {
         const help = panel.querySelector('.frogger-run-controls small');
-        if (help) help.textContent = 'Sort up to 20 images / 8 MiB directly into your Google Drive destination.';
+        if (help) help.textContent = 'Sort up to 20 images / 8 MiB to Device or Google Drive.';
         find(panel,'[data-frogger-criteria]').hidden = step.operation !== 'sort';
         const variants = find(panel,'[data-frogger-variants]');
         if (variants.children.length !== step.variants.length) {
@@ -45,6 +45,7 @@
         find(panel,'[data-frogger-run]').disabled = running || !connected || !step.criteriaReady || step.operation !== 'sort';
         find(panel,'[data-frogger-run]').textContent = running ? 'Sorting...' : 'Run Sort';
         find(panel,'[data-frogger-download]').hidden = !artifact?.archive;
+        find(panel,'[data-frogger-download]').textContent = 'Save to Device';
         for (const control of panel.querySelectorAll('[data-frogger-folder], [data-frogger-chain], [data-frogger-step], [data-frogger-operation]')) {
           control.disabled = running;
         }
@@ -143,6 +144,12 @@
           return;
         } else if (button.hasAttribute('data-frogger-download')) {
           const bytes = Uint8Array.from(atob(artifact.archive), char => char.charCodeAt(0));
+          const file = new File([bytes], 'frogger-' + artifact.jobId + '.zip', {type:'application/zip'});
+          if (navigator.canShare?.({files:[file]})) {
+            try { await navigator.share({files:[file]}); }
+            catch(error) { if (error.name !== 'AbortError') { message=error.message; render(); } }
+            return;
+          }
           const url = URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
           const link = document.createElement('a');
           link.href = url;
@@ -162,7 +169,7 @@
             if (!steps[0].criteriaReady) throw new Error('Confirm your variant handles with Proceed.');
             if (!folders.length) throw new Error('Select destination color folders or enter their names.');
             const destination = steps[0].destination;
-            if (!destination?.drive) throw new Error('Choose a Google Drive destination folder.');
+            if (!destination?.drive && !destination?.device) throw new Error('Choose a destination.');
             running = true;
             message = 'Uploading and sorting images...';
             render();
@@ -176,12 +183,22 @@
               });
               uploads.push({name:file.name,data:encoded});
             }
-            if (!artifact?.outputFiles) artifact = await connection.request('run',{operation:'sort',folders,files:uploads,output:'files'});
-            const saved = await window.GorgonFroggerDrive.save(artifact, destination, (done,total) => {
-              message = 'Saving to Google Drive: ' + done + ' / ' + total;
-              render();
-            });
-            message = 'Saved ' + saved + ' images to Google Drive / ' + destination.name + '. ' + artifact.unsorted + ' unmatched images are in Unsorted.';
+            if (destination.device && !destination.handle) {
+              if (!artifact?.archive) artifact = await connection.request('run',{operation:'sort',folders,files:uploads});
+              message = 'Sorted. Tap Save to Device to choose where to save the ZIP.';
+            } else {
+              if (!artifact?.outputFiles) artifact = await connection.request('run',{operation:'sort',folders,files:uploads,output:'files'});
+              if (destination.device) {
+                await window.GorgonFroggerDrive.saveDevice(artifact, destination);
+                message = 'Saved sorted images to Device / ' + destination.name + '.';
+              } else {
+                const saved = await window.GorgonFroggerDrive.save(artifact, destination, (done,total) => {
+                  message = 'Saving to Google Drive: ' + done + ' / ' + total;
+                  render();
+                });
+                message = 'Saved ' + saved + ' images to Google Drive / ' + destination.name + '. ' + artifact.unsorted + ' unmatched images are in Unsorted.';
+              }
+            }
           } catch (error) { message = error.message; }
           finally { running = false; render(); }
           return;
@@ -213,8 +230,15 @@
             return;
           }
           try {
-            const folder = await window.GorgonFroggerDrive.chooseFolder('destination');
-            if (folder) setFolder(index, key, folder.name, [], [], folder);
+            let folder = await window.GorgonFroggerDrive.chooseDestination();
+            if (folder?.provider === 'drive') folder = await window.GorgonFroggerDrive.chooseFolder('destination');
+            if (folder) {
+              setFolder(index, key, folder.name, [], [], folder);
+              if (folder.device && !folder.handle) {
+                message = 'Device selected. Choose the save location after sorting with Save to Device.';
+                render();
+              }
+            }
           } catch (error) { message = error.message; render(); }
           return;
         }

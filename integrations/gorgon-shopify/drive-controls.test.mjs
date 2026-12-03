@@ -54,8 +54,8 @@ const connect=dialog.children[2];
 assert.equal(connect.disabled,false);
 await connect.handlers.click();
 const actions=dialog.children[5];
-assert.equal(actions.children[1].disabled,false,'Empty Drive folder can be selected');
-await actions.children[1].handlers.click();
+assert.equal(actions.children[0].disabled,false,'Empty Drive folder can be selected');
+await actions.children[0].handlers.click();
 const folder=await chosen;
 assert.equal(folder.id,'destination');
 const result={jobId:'job',outputFiles:[{path:'Soft Olive/Art Soft_Olive.png',data:btoa('image')}]};
@@ -65,3 +65,11 @@ assert.equal(uploaded,1,'Retry reuses known file ID instead of uploading a dupli
 assert.equal(ids,1);
 assert.ok(calls.every(call=>!JSON.stringify(call.options.body||'').includes('test-access')));
 console.log('PASS empty-folder selection, direct Drive upload, multipart bytes, response-loss retry without duplicates.');
+
+const destinationChoice=drive.chooseDestination();
+const destinationDialog=document.body.children.at(-1);
+assert.deepEqual(destinationDialog.children.map(item=>item.textContent),['Device','Google Drive','Cancel']);
+await destinationDialog.children[0].handlers.click();
+assert.equal((await destinationChoice).device,true);
+assert.equal(dialog.children.some(item=>item.textContent==='Up'),false);
+console.log('PASS exact Device / Google Drive / Cancel destination options.');
