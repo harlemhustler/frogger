@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+class Element {
+  constructor(tag) { this.style={}; this.tag=tag; this.children=[]; this.handlers={}; this.open=false; }
+  setAttribute() {}
+  append(...items) { this.children.push(...items); }
+  addEventListener(name,fn) { this.handlers[name]=fn; }
+  showModal() { this.open=true; }
+  close() { this.open=false; this.handlers.close?.(); }
+  remove() {}
+  replaceChildren(...items) { this.children=items; }
+}
+const document={head:new Element('head'),body:new Element('body'),createElement:tag=>new Element(tag)};
+let client, uploaded=0, calls=[], lost=true, storedId, ids=0;
+const fetch=async (url,options={})=>{
+  calls.push({url,options});
+  const u=new URL(url);
+  if(u.pathname==='/api/auth/challenge') {
+    assert.equal(options.method,'POST');
+    return Response.json({clientId:'public-test-client'});
+  }
+  assert.equal(new Headers(options.headers).get('Authorization'),'Bearer test-access');
+  if(u.pathname==='/drive/v3/files/root') return Response.json({id:'destination',name:'Color Variants',mimeType:'application/vnd.google-apps.folder',capabilities:{canAddChildren:true}});
+  if(u.pathname==='/drive/v3/files/destination') return Response.json({id:'destination',capabilities:{canAddChildren:true}});
+  if(u.pathname.endsWith('/generateIds')) return Response.json({ids:['new-'+(++ids)]});
+  if(u.pathname==='/drive/v3/files'&&options.method==='POST') return Response.json({id:'color-folder'});
+  if(u.pathname==='/drive/v3/files') return Response.json({files:[]});
+  if(u.pathname.startsWith('/upload/')) {
+    uploaded++;
+    const text=await options.body.text();
+    assert.match(text,/\r\nContent-Type: application\/json/);
+    const metadata=JSON.parse(text.split('\r\n\r\n')[1].split('\r\n--')[0]);
+    storedId=metadata.id;
+    if(lost){lost=false;throw Error('Simulated response loss');}
+    return Response.json({...metadata});
+  }
+  if(u.pathname.endsWith('/'+storedId)) return Response.json({id:storedId,parents:['color-folder'],appProperties:{froggerJob:'job'}});
+  return Response.json({error:{message:'not found'}},{status:404});
+};
+const window={google:{accounts:{oauth2:{
+  initTokenClient(config){client=config;return config;},
+  hasGrantedAllScopes(){return true;}
+}}}};
+const context={window,document,fetch,Headers,Response,Blob,File,URL,URLSearchParams,crypto:webcrypto,Date,atob};
+vm.runInNewContext(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8'),context);
+const drive=window.GorgonFroggerDrive;
+const chosen=drive.chooseFolder();
+await new Promise(resolve=>setImmediate(resolve));
+client.requestAccessToken=()=>client.callback({access_token:'test-access',expires_in:3600});
+const dialog=document.body.children[0];
+const connect=dialog.children[2];
+assert.equal(connect.disabled,false);
+await connect.handlers.click();
+const actions=dialog.children[5];
+assert.equal(actions.children[1].disabled,false,'Empty Drive folder can be selected');
+await actions.children[1].handlers.click();
+const folder=await chosen;
+assert.equal(folder.id,'destination');
+const result={jobId:'job',outputFiles:[{path:'Soft Olive/Art Soft_Olive.png',data:btoa('image')}]};
+await assert.rejects(drive.save(result,folder,()=>{}),/response loss/);
+await drive.save(result,folder,()=>{});
+assert.equal(uploaded,1,'Retry reuses known file ID instead of uploading a duplicate');
+assert.equal(ids,1);
+assert.ok(calls.every(call=>!JSON.stringify(call.options.body||'').includes('test-access')));
+console.log('PASS empty-folder selection, direct Drive upload, multipart bytes, response-loss retry without duplicates.');

@@ -43,6 +43,17 @@ class SortTests(unittest.TestCase):
                            "files": [self.image("Art Moss_green.png")]})
         self.assertIn("Moss Green/Art Moss_green.png", result["entries"])
 
+    def test_direct_drive_output_preserves_original_bytes(self):
+        image = self.image("Art Soft_Olive.png")
+        unmatched = self.image("Unknown.png")
+        result = run_sort({"operation":"sort", "files":[image,unmatched], "output":"files"})
+        self.assertNotIn("archive", result)
+        outputs = {item["path"]: item["data"] for item in result["outputFiles"]}
+        self.assertEqual(outputs["Soft Olive/Art Soft_Olive.png"], image["data"])
+        self.assertEqual(outputs["Unsorted/Unknown.png"], unmatched["data"])
+        self.assertEqual(result["sorted"], 1)
+        self.assertEqual(result["unsorted"], 1)
+
     def test_sort_and_keep_unmatched(self):
         payload = {"operation": "sort", "folders": ["Red", "Blue"],
                    "files": [self.image("red-art.png"), self.image("unknown.png")]}

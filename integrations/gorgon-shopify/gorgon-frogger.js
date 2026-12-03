@@ -18,6 +18,8 @@
       const step = steps[active];
       const folders = {source: sourceFor(active), destination: step.destination};
       for (const panel of panels) {
+        const help = panel.querySelector('.frogger-run-controls small');
+        if (help) help.textContent = 'Sort up to 20 images / 8 MiB directly into your Google Drive destination.';
         find(panel,'[data-frogger-criteria]').hidden = step.operation !== 'sort';
         const variants = find(panel,'[data-frogger-variants]');
         if (variants.children.length !== step.variants.length) {
@@ -42,7 +44,7 @@
         find(panel,'[data-frogger-criteria-status]').textContent = step.criteriaReady ? 'Ready: ' + step.variants.map(v=>v.trim()).join(', ') : 'Enter each color handle, then proceed.';
         find(panel,'[data-frogger-run]').disabled = running || !connected || !step.criteriaReady || step.operation !== 'sort';
         find(panel,'[data-frogger-run]').textContent = running ? 'Sorting...' : 'Run Sort';
-        find(panel,'[data-frogger-download]').hidden = !artifact;
+        find(panel,'[data-frogger-download]').hidden = !artifact?.archive;
         for (const control of panel.querySelectorAll('[data-frogger-folder], [data-frogger-chain], [data-frogger-step], [data-frogger-operation]')) {
           control.disabled = running;
         }
@@ -81,10 +83,10 @@
       }
     }
 
-    function setFolder(index, key, name, entries, files = []) {
-      artifact = null;
+    function setFolder(index, key, name, entries, files = [], drive = null) {
+      if (key === 'source') artifact = null;
       steps[index][key] = {
-        name, files,
+        name, files, ...(drive || {}),
         entries: entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name))
       };
       steps[index].preview = null;
@@ -100,13 +102,14 @@
         const files = [...picker.files];
         if (!pending || !files.length) return;
         const entries = new Map();
-        const name = files[0].webkitRelativePath.split('/')[0];
+        const name = files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : 'Selected images';
         for (const file of files) {
           const [, first, ...nested] = file.webkitRelativePath.split('/');
           if (first) entries.set(first, {name: first, directory: nested.length > 0});
+          else entries.set(file.name, {name:file.name, directory:false});
         }
         setFolder(pending.index, pending.key, name, [...entries.values()],
-          files.filter(file => file.webkitRelativePath.split('/').length === 2));
+          files.filter(file => !file.webkitRelativePath || file.webkitRelativePath.split('/').length === 2));
         if (pending.key === 'destination') {
           // Sort variants are entered explicitly; folder names never overwrite them.
         }
@@ -158,8 +161,9 @@
             const folders = steps[0].variants.map(name=>name.trim());
             if (!steps[0].criteriaReady) throw new Error('Confirm your variant handles with Proceed.');
             if (!folders.length) throw new Error('Select destination color folders or enter their names.');
+            const destination = steps[0].destination;
+            if (!destination?.drive) throw new Error('Choose a Google Drive destination folder.');
             running = true;
-            artifact = null;
             message = 'Uploading and sorting images...';
             render();
             const uploads = [];
@@ -172,8 +176,12 @@
               });
               uploads.push({name:file.name,data:encoded});
             }
-            artifact = await connection.request('run',{operation:'sort',folders,files:uploads});
-            message = 'Completed: ' + artifact.sorted + ' sorted, ' + artifact.unsorted + ' unmatched. Download your ZIP.';
+            if (!artifact?.outputFiles) artifact = await connection.request('run',{operation:'sort',folders,files:uploads,output:'files'});
+            const saved = await window.GorgonFroggerDrive.save(artifact, destination, (done,total) => {
+              message = 'Saving to Google Drive: ' + done + ' / ' + total;
+              render();
+            });
+            message = 'Saved ' + saved + ' images to Google Drive / ' + destination.name + '. ' + artifact.unsorted + ' unmatched images are in Unsorted.';
           } catch (error) { message = error.message; }
           finally { running = false; render(); }
           return;
@@ -194,32 +202,29 @@
           const index = active;
           const key = button.dataset.froggerFolder;
           if (key === 'source' && index > 0) return;
-          if (typeof window.showDirectoryPicker === 'function' && window.top === window.self) {
-            try {
-              const handle = await window.showDirectoryPicker({mode: 'read'});
-              const entries = [];
-              const files = [];
-              for await (const entry of handle.values()) {
-                entries.push({name:entry.name,directory:entry.kind === 'directory'});
-                if (key === 'source' && entry.kind === 'file') files.push(await entry.getFile());
-              }
-              setFolder(index, key, handle.name, entries, files);
-              if (key === 'destination') {
-                // Keep explicit variant handles unchanged.
-              }
-              return;
-            } catch (error) {
-              if (error.name === 'AbortError') return;
-              if (error.name !== 'SecurityError') {
-                message = 'Could not read that folder. Choose another folder.';
-                render();
-                return;
+          try {
+            if (key === 'destination') {
+              const folder = await window.GorgonFroggerDrive.chooseFolder('destination');
+              if (folder) setFolder(index, key, folder.name, [], [], folder);
+            } else {
+              const choice = await window.GorgonFroggerDrive.chooseSource();
+              if (choice === 'drive') {
+                const folder = await window.GorgonFroggerDrive.chooseFolder('source');
+                if (folder) {
+                  message = 'Reading Google Drive source images…';
+                  render();
+                  const files = await window.GorgonFroggerDrive.readSource(folder);
+                  setFolder(index, key, folder.name, files.map(file=>({name:file.name,directory:false})), files);
+                }
+              } else if (choice === 'device') {
+                pending = {index, key};
+                picker.removeAttribute('webkitdirectory');
+                picker.accept = 'image/png,image/jpeg,image/webp';
+                picker.value = '';
+                picker.click();
               }
             }
-          }
-          pending = {index, key};
-          picker.value = '';
-          picker.click();
+          } catch (error) { message = error.message; render(); }
           return;
         }
         render();
@@ -227,12 +232,14 @@
 
       panel.addEventListener('input',event=>{
         if (!event.target.hasAttribute('data-frogger-variant')) return;
+        artifact = null;
         steps[active].variants[Number(event.target.dataset.froggerVariant)] = event.target.value;
         steps[active].criteriaReady = false;
         artifact = null;
         render();
       });
       find(panel, '[data-frogger-operation]').addEventListener('change', event => {
+        artifact = null;
         steps[active].operation = event.target.value;
         artifact = null;
         message = '';

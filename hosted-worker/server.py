@@ -80,6 +80,19 @@ def run_sort(payload):
         report = run_frogger(source, destination_folder=destination, operations=["sort"])
         if report["errors"]:
             raise ValueError("Sorting failed. Downloadable output was not created.")
+        if payload.get("output") == "files":
+            outputs = []
+            for file in sorted(destination.rglob("*")):
+                if file.is_file():
+                    outputs.append({"path": file.relative_to(destination).as_posix(),
+                                    "data": base64.b64encode(file.read_bytes()).decode("ascii")})
+            for file in sorted(source.iterdir()):
+                if file.is_file():
+                    outputs.append({"path": "Unsorted/" + file.name,
+                                    "data": base64.b64encode(file.read_bytes()).decode("ascii")})
+            return {"jobId": str(uuid4()), "status": "completed",
+                    "sorted": len(report["sorted"]), "unsorted": len(report["skipped"]),
+                    "outputFiles": outputs}
         archive = BytesIO()
         entries = []
         with ZipFile(archive, "w", ZIP_DEFLATED) as zipped:
