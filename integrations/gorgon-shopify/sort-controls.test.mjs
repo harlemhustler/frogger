@@ -40,6 +40,7 @@ const sourcePicker=map['[data-frogger-picker]'];
 let openedSynchronously=false;
 sourcePicker.removeAttribute=key=>delete sourcePicker.attrs[key];
 sourcePicker.click=()=>{openedSynchronously=true};
+window.GorgonFroggerDrive={chooseSource(onDevice){onDevice();return Promise.resolve({provider:'device'});}};
 const sourceAction=panel.handlers.click({target:sourceButton});
 assert.equal(openedSynchronously,true,'The original source tap must open the iPad picker before an await');
 assert.equal(sourcePicker.attrs.webkitdirectory,'');
@@ -47,3 +48,14 @@ assert.equal(sourcePicker.multiple,true);
 await sourceAction;
 console.log('Passed direct synchronous iPad source-folder selection.');
 console.log('Passed variant add/proceed/duplicate validation, edit invalidation, and Start/Stop/Restart/Diagnose connectivity.');
+
+let sourceKind, sourceLoaded=false;
+window.GorgonFroggerDrive={
+ async chooseSource(){return {provider:'drive'}},
+ async chooseFolder(kind){sourceKind=kind;return {id:'drive-source',name:'Artwork',drive:true}},
+ async readSource(){sourceLoaded=true;return [{name:'Art Soft_Olive.png'}]}
+};
+await panel.handlers.click({target:sourceButton});
+assert.equal(sourceKind,'source');
+assert.equal(sourceLoaded,true);
+console.log('Passed Drive source authorization, shared folder picker and image loading.');

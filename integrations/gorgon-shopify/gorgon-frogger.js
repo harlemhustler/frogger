@@ -220,13 +220,26 @@
           const key = button.dataset.froggerFolder;
           if (key === 'source' && index > 0) return;
           if (key === 'source') {
-            // Open during the original tap so iPad Safari retains user activation.
-            pending = {index, key};
-            picker.setAttribute('webkitdirectory', '');
-            picker.multiple = true;
-            picker.removeAttribute('accept');
-            picker.value = '';
-            picker.click();
+            try {
+              const choice = await window.GorgonFroggerDrive.chooseSource(() => {
+                // Invoke the native picker within the Device button's original tap.
+                pending = {index, key};
+                picker.setAttribute('webkitdirectory', '');
+                picker.multiple = true;
+                picker.removeAttribute('accept');
+                picker.value = '';
+                picker.click();
+              });
+              if (choice?.provider === 'drive') {
+                const folder = await window.GorgonFroggerDrive.chooseFolder('source');
+                if (folder) {
+                  message = 'Loading images from Google Drive…';
+                  render();
+                  const files = await window.GorgonFroggerDrive.readSource(folder);
+                  setFolder(index, key, folder.name, files.map(file => ({name:file.name, directory:false})), files, folder);
+                }
+              }
+            } catch (error) { message = error.message; render(); }
             return;
           }
           try {

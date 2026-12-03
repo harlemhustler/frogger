@@ -109,3 +109,17 @@ assert.equal(browser.children[4].children[0].disabled,false,'Return to My Drive 
 browser.close();
 await browsing;
 console.log('PASS all-folder browse, recents, shared, starred, escaped global search, and navigation back to My Drive.');
+
+let deviceTap=false;
+const sourceChoice=drive.chooseSource(()=>{deviceTap=true});
+const sourceDialog=document.body.children.at(-1);
+assert.deepEqual(sourceDialog.children.filter(item=>item.tag==='button').map(item=>item.textContent),['Device','Google Drive','Cancel']);
+const deviceClick=sourceDialog.children[0].handlers.click();
+assert.equal(deviceTap,true,'Source Device opens native picker synchronously within its button tap');
+await deviceClick;
+assert.equal((await sourceChoice).provider,'device');
+const driveSourceChoice=drive.chooseSource(()=>{});
+await new Promise(resolve=>setImmediate(resolve));
+await document.body.children.at(-1).children[1].handlers.click();
+assert.equal((await driveSourceChoice).provider,'drive');
+console.log('PASS shared source provider menu and direct Drive authorization.');

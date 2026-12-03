@@ -293,28 +293,13 @@
     }
     return saved;
   }
-  function chooseSource() {
-    return new Promise(resolve => {
-      const dialog = document.createElement('dialog');
-      dialog.setAttribute('aria-label', 'Choose image source');
-      dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;padding:18px';
-      for (const [label, value] of [['Device images', 'device'], ['Google Drive folder', 'drive'], ['Cancel', null]]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = label;
-        button.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;border:0;border-radius:7px;padding:10px;margin:6px';
-        button.addEventListener('click', () => { resolve(value); dialog.close(); });
-        dialog.append(button);
-      }
-      dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
-      document.body.append(dialog);
-      dialog.showModal();
-    });
+  function chooseSource(onDevice) {
+    return chooseDestination('source', onDevice);
   }
-  function chooseDestination() {
+  function chooseDestination(kind = 'destination', onDevice = null) {
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
-      dialog.setAttribute('aria-label', 'Choose destination');
+      dialog.setAttribute('aria-label', 'Choose ' + kind);
       dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;padding:18px';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
@@ -328,6 +313,12 @@
         button.addEventListener('click', async () => {
           try {
             if (label === 'Device') {
+              if (kind === 'source') {
+                onDevice?.();
+                resolve({provider:'device'});
+                dialog.close();
+                return;
+              }
               const handle = typeof window.showDirectoryPicker === 'function'
                 ? await window.showDirectoryPicker({mode:'readwrite'}) : null;
               resolve({device:true, handle, name:handle?.name || 'Choose location in Save to Files after sorting', pendingLocation:!handle});
