@@ -115,7 +115,7 @@
         return element;
       }
       let current, stack = [], busy = false, revision = 0;
-      const use = button('Use this folder', () => {
+      const use = button('Google Drive', () => {
         if (!busy && current) { resolve(current); dialog.close(); }
       });
       use.disabled = true;

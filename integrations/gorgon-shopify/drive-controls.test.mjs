@@ -73,3 +73,5 @@ await destinationDialog.children[0].handlers.click();
 assert.equal((await destinationChoice).device,true);
 assert.equal(dialog.children.some(item=>item.textContent==='Up'),false);
 console.log('PASS exact Device / Google Drive / Cancel destination options.');
+
+assert.equal(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8').includes('Use this folder'),false);
