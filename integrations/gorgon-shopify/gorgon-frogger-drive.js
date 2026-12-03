@@ -26,14 +26,14 @@
     headers.set('Authorization', 'Bearer ' + token);
     return responseData(await fetch(api + path, {...options, headers, credentials: 'omit'}));
   }
-  async function list(query) {
+  async function list(query, orderBy = 'name') {
     const files = [];
     let pageToken = '';
     do {
       const params = new URLSearchParams({
         q: query + ' and trashed = false', spaces: 'drive', pageSize: '100',
         fields: 'nextPageToken,files(id,name,mimeType,sha256Checksum,appProperties,capabilities(canAddChildren))',
-        supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', orderBy: 'name',
+        supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', orderBy,
       });
       if (pageToken) params.set('pageToken', pageToken);
       const page = await request('/files?' + params);
@@ -111,6 +111,51 @@
         return element;
       }
       let current, stack = [], busy = false, revision = 0;
+      const navigation = document.createElement('div');
+      navigation.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
+      const search = document.createElement('form');
+      search.style.cssText = 'display:flex;gap:8px;margin:12px 0';
+      const query = document.createElement('input');
+      query.type = 'search';
+      query.placeholder = 'Search all Drive folders';
+      query.setAttribute('aria-label', 'Search all Drive folders');
+      query.style.cssText = 'min-width:0;flex:1;padding:10px;color:#103d30;background:#fff;border-radius:7px';
+      const searchButton = button('Search', () => {});
+      searchButton.type = 'submit';
+      search.append(query, searchButton);
+      function showRows(children) {
+        rows.replaceChildren(...children.map(child => button(child.name, () => browse(child))));
+      }
+      async function collection(label, filter, order = 'name') {
+        const version = ++revision;
+        busy = true;
+        current = null;
+        stack = [];
+        use.disabled = true;
+        location.textContent = label;
+        status.textContent = 'Loading folders…';
+        rows.replaceChildren();
+        try {
+          const children = await list("mimeType = '" + folderType + "'" + (filter ? ' and ' + filter : ''), order);
+          if (version !== revision || !dialog.open) return;
+          showRows(children);
+          status.textContent = children.length ? 'Open a folder to choose your destination.' : 'No folders found here.';
+        } catch (error) {
+          if (version === revision) status.textContent = error.message;
+        } finally { if (version === revision) busy = false; }
+      }
+      navigation.append(
+        button('My Drive', () => { stack = []; current = null; return browse({id:'root'}, false); }),
+        button('Browse all', () => collection('All Drive folders', '')),
+        button('Recents', () => collection('Recent folders', '', 'viewedByMeTime desc')),
+        button('Shared with me', () => collection('Shared with me', 'sharedWithMe = true')),
+        button('Starred', () => collection('Starred folders', 'starred = true'))
+      );
+      search.addEventListener('submit', event => {
+        event.preventDefault();
+        const term = query.value.trim();
+        collection(term ? 'Search: ' + term : 'All Drive folders', term ? "name contains '" + quote(term) + "'" : '');
+      });
       const use = button('Google Drive', () => {
         if (!busy && current) { resolve(current); dialog.close(); }
       });
@@ -136,17 +181,17 @@
               stack = path.slice(0, index);
               browse(item, false);
             })));
-          rows.replaceChildren(...children.map(child => button(child.name, () => browse(child))));
+          showRows(children);
           status.textContent = children.length ? 'Open a subfolder or use the folder shown above.' : 'This folder has no subfolders. You can select it.';
           use.disabled = kind === 'destination' && info.capabilities?.canAddChildren !== true;
           if (use.disabled) status.textContent = 'You can view this folder, but cannot add files to it.';
         } catch (error) {
           status.textContent = error.message;
           use.disabled = true;
-        } finally { busy = false; }
+        } finally { if (version === revision) busy = false; }
       }
       dialog.addEventListener('close', () => { revision++; resolve(null); dialog.remove(); });
-      dialog.append(title, status, location, rows, actions);
+      dialog.append(title, status, location, rows, actions, navigation, search);
       document.body.append(dialog);
       dialog.showModal();
       if (token && Date.now() < expires) browse({id:'root'}, false);

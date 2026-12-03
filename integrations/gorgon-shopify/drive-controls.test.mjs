@@ -84,3 +84,28 @@ console.log('PASS exact Device / Google Drive / Cancel destination options.');
 assert.equal(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8').includes('Use this folder'),false);
 
 assert.equal(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8').includes('Connect Google Drive'),false);
+
+const browsing = drive.chooseFolder();
+await new Promise(resolve=>setImmediate(resolve));
+const browser = document.body.children.at(-1);
+const nav = browser.children[5];
+assert.deepEqual(nav.children.map(item=>item.textContent), ['My Drive','Browse all','Recents','Shared with me','Starred']);
+await nav.children[1].handlers.click();
+assert.equal(browser.children[4].children[0].disabled,true,'Collection is not itself a destination');
+let params = new URL(calls.at(-1).url).searchParams;
+assert.ok(!params.get('q').includes('in parents'),'Browse all is not limited to My Drive children');
+await nav.children[2].handlers.click();
+assert.equal(new URL(calls.at(-1).url).searchParams.get('orderBy'),'viewedByMeTime desc');
+await nav.children[3].handlers.click();
+assert.match(new URL(calls.at(-1).url).searchParams.get('q'),/sharedWithMe = true/);
+await nav.children[4].handlers.click();
+assert.match(new URL(calls.at(-1).url).searchParams.get('q'),/starred = true/);
+browser.children[6].children[0].value = "Levi's art";
+await browser.children[6].handlers.submit({preventDefault(){}});
+await new Promise(resolve=>setImmediate(resolve));
+assert.ok(new URL(calls.at(-1).url).searchParams.get('q').includes("name contains 'Levi\\'s art'"));
+await nav.children[0].handlers.click();
+assert.equal(browser.children[4].children[0].disabled,false,'Return to My Drive restores selectable folder');
+browser.close();
+await browsing;
+console.log('PASS all-folder browse, recents, shared, starred, escaped global search, and navigation back to My Drive.');
