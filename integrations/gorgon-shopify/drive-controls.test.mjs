@@ -46,14 +46,18 @@ const window={google:{accounts:{oauth2:{
 const context={window,document,fetch,Headers,Response,Blob,File,URL,URLSearchParams,crypto:webcrypto,Date,atob};
 vm.runInNewContext(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8'),context);
 const drive=window.GorgonFroggerDrive;
-const chosen=drive.chooseFolder();
+const provider=drive.chooseDestination();
 await new Promise(resolve=>setImmediate(resolve));
 client.requestAccessToken=()=>client.callback({access_token:'test-access',expires_in:3600});
-const dialog=document.body.children[0];
-const connect=dialog.children[2];
-assert.equal(connect.disabled,false);
-await connect.handlers.click();
-const actions=dialog.children[5];
+const providerDialog=document.body.children.at(-1);
+assert.equal(providerDialog.children[1].textContent,'Google Drive');
+assert.equal(providerDialog.children[1].disabled,false);
+await providerDialog.children[1].handlers.click();
+assert.equal((await provider).provider,'drive','Google Drive tap launches authorization directly');
+const chosen=drive.chooseFolder();
+await new Promise(resolve=>setImmediate(resolve));
+const dialog=document.body.children.at(-1);
+const actions=dialog.children[4];
 assert.equal(actions.children[0].disabled,false,'Empty Drive folder can be selected');
 await actions.children[0].handlers.click();
 const folder=await chosen;
@@ -68,10 +72,15 @@ console.log('PASS empty-folder selection, direct Drive upload, multipart bytes, 
 
 const destinationChoice=drive.chooseDestination();
 const destinationDialog=document.body.children.at(-1);
-assert.deepEqual(destinationDialog.children.map(item=>item.textContent),['Device','Google Drive','Cancel']);
+assert.deepEqual(destinationDialog.children.filter(item=>item.tag==='button').map(item=>item.textContent),['Device','Google Drive','Cancel']);
 await destinationDialog.children[0].handlers.click();
-assert.equal((await destinationChoice).device,true);
+const deviceResult=await destinationChoice;
+assert.equal(deviceResult.device,true);
+assert.equal(deviceResult.pendingLocation,true);
+assert.notEqual(deviceResult.name,'Device');
 assert.equal(dialog.children.some(item=>item.textContent==='Up'),false);
 console.log('PASS exact Device / Google Drive / Cancel destination options.');
 
 assert.equal(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8').includes('Use this folder'),false);
+
+assert.equal(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8').includes('Connect Google Drive'),false);

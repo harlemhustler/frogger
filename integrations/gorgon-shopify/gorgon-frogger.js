@@ -235,7 +235,7 @@
             if (folder) {
               setFolder(index, key, folder.name, [], [], folder);
               if (folder.device && !folder.handle) {
-                message = 'Device selected. Choose the save location after sorting with Save to Device.';
+                message = 'On iPad, choose the local folder in Save to Files after sorting. No device folder has been selected yet.';
                 render();
               }
             }

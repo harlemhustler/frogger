@@ -62,7 +62,7 @@
       client = window.google.accounts.oauth2.initTokenClient({
         client_id: config.clientId, scope, include_granted_scopes: false,
         callback() {},
-        error_callback() { authorizationReject?.(Error('Google sign-in closed. Tap Connect Google Drive to retry.')); },
+        error_callback() { authorizationReject?.(Error('Google sign-in closed. Tap Google Drive to retry.')); },
       });
     })().catch(error => { loading = null; throw error; });
     await loading;
@@ -84,7 +84,7 @@
         expires = Date.now() + Math.max(0, Number(result.expires_in) - 60) * 1000;
         resolve();
       };
-      client.error_callback = () => reject(Error('Google sign-in closed. Tap Connect Google Drive to retry.'));
+      client.error_callback = () => reject(Error('Google sign-in closed. Tap Google Drive to retry.'));
       client.requestAccessToken({prompt: 'select_account'});
     });
   }
@@ -97,10 +97,6 @@
       title.textContent = 'Google Drive ' + kind;
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
-      const connect = document.createElement('button');
-      connect.type = 'button';
-      connect.textContent = 'Connect Google Drive';
-      connect.disabled = true;
       const location = document.createElement('p');
       const rows = document.createElement('div');
       rows.style.cssText = 'display:grid;gap:8px;max-height:45dvh;overflow:auto;margin:12px 0';
@@ -149,29 +145,12 @@
           use.disabled = true;
         } finally { busy = false; }
       }
-      connect.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;padding:10px;border:0;border-radius:7px';
-      connect.addEventListener('click', async () => {
-        connect.disabled = true;
-        try {
-          await authorize();
-          connect.hidden = true;
-          await browse({id:'root'}, false);
-        } catch (error) { status.textContent = error.message; }
-        finally { connect.disabled = false; }
-      });
       dialog.addEventListener('close', () => { revision++; resolve(null); dialog.remove(); });
-      dialog.append(title, status, connect, location, rows, actions);
+      dialog.append(title, status, location, rows, actions);
       document.body.append(dialog);
       dialog.showModal();
-      status.textContent = 'Authorize Google Drive to browse folders and save sorted images.';
-      prepare().then(() => {
-        if (!dialog.open) return;
-        connect.disabled = false;
-        if (token && Date.now() < expires) {
-          connect.hidden = true;
-          browse({id:'root'}, false);
-        }
-      }).catch(error => { status.textContent = error.message; });
+      if (token && Date.now() < expires) browse({id:'root'}, false);
+      else status.textContent = 'Close this picker and tap Google Drive again to authorize.';
     });
   }
   async function readSource(folder) {
@@ -292,31 +271,42 @@
       const dialog = document.createElement('dialog');
       dialog.setAttribute('aria-label', 'Choose destination');
       dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;padding:18px';
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      let googleButton;
       for (const label of ['Device', 'Google Drive', 'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
+        if (label === 'Google Drive') { googleButton = button; button.disabled = true; }
         button.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;border:0;border-radius:7px;padding:10px 16px;margin:6px';
         button.addEventListener('click', async () => {
           try {
             if (label === 'Device') {
               const handle = typeof window.showDirectoryPicker === 'function'
                 ? await window.showDirectoryPicker({mode:'readwrite'}) : null;
-              resolve({device:true, handle, name:handle?.name || 'Device'});
-            } else resolve(label === 'Google Drive' ? {provider:'drive'} : null);
+              resolve({device:true, handle, name:handle?.name || 'Choose location in Save to Files after sorting', pendingLocation:!handle});
+            } else if (label === 'Google Drive') {
+              button.disabled = true;
+              await authorize();
+              resolve({provider:'drive'});
+            } else resolve(null);
             dialog.close();
           } catch (error) {
             if (error.name !== 'AbortError') {
-              resolve({device:true, name:'Device'});
-              dialog.close();
+              status.textContent = error.message || 'Could not open that destination.';
+              if (googleButton) googleButton.disabled = false;
             }
           }
         });
         dialog.append(button);
       }
       dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
+      dialog.append(status);
       document.body.append(dialog);
       dialog.showModal();
+      prepare().then(() => { if (dialog.open) googleButton.disabled = false; })
+        .catch(error => { status.textContent = error.message; });
     });
   }
   async function saveDevice(result, destination) {
