@@ -202,28 +202,19 @@
           const index = active;
           const key = button.dataset.froggerFolder;
           if (key === 'source' && index > 0) return;
+          if (key === 'source') {
+            // Open during the original tap so iPad Safari retains user activation.
+            pending = {index, key};
+            picker.setAttribute('webkitdirectory', '');
+            picker.multiple = true;
+            picker.removeAttribute('accept');
+            picker.value = '';
+            picker.click();
+            return;
+          }
           try {
-            if (key === 'destination') {
-              const folder = await window.GorgonFroggerDrive.chooseFolder('destination');
-              if (folder) setFolder(index, key, folder.name, [], [], folder);
-            } else {
-              const choice = await window.GorgonFroggerDrive.chooseSource();
-              if (choice === 'drive') {
-                const folder = await window.GorgonFroggerDrive.chooseFolder('source');
-                if (folder) {
-                  message = 'Reading Google Drive source images…';
-                  render();
-                  const files = await window.GorgonFroggerDrive.readSource(folder);
-                  setFolder(index, key, folder.name, files.map(file=>({name:file.name,directory:false})), files);
-                }
-              } else if (choice === 'device') {
-                pending = {index, key};
-                picker.removeAttribute('webkitdirectory');
-                picker.accept = 'image/png,image/jpeg,image/webp';
-                picker.value = '';
-                picker.click();
-              }
-            }
+            const folder = await window.GorgonFroggerDrive.chooseFolder('destination');
+            if (folder) setFolder(index, key, folder.name, [], [], folder);
           } catch (error) { message = error.message; render(); }
           return;
         }
