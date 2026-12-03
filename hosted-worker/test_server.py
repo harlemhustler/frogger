@@ -13,15 +13,16 @@ class SortTests(unittest.TestCase):
         return {"name": name, "data": base64.b64encode(data.getvalue()).decode("ascii")}
 
     def test_default_palette(self):
-        self.assertEqual(len(DEFAULT_SORT_COLORS), 16)
-        result = run_sort({"operation": "sort", "files": [
-            self.image("art_" + color.replace(" ", "_") + ".png")
-            for color in DEFAULT_SORT_COLORS
-        ]})
-        self.assertEqual(result["sorted"], 16)
-        with ZipFile(BytesIO(base64.b64decode(result["archive"]))) as archive:
-            for color in DEFAULT_SORT_COLORS:
-                self.assertIn(color + "/art_" + color.replace(" ", "_") + ".png", archive.namelist())
+        self.assertEqual(len(DEFAULT_SORT_COLORS), 155)
+        for offset in range(0, len(DEFAULT_SORT_COLORS), 20):
+            batch = DEFAULT_SORT_COLORS[offset:offset + 20]
+            result = run_sort({"operation": "sort", "files": [
+                self.image("art_" + color.replace(" ", "_") + ".png") for color in batch
+            ]})
+            self.assertEqual(result["sorted"], len(batch))
+            with ZipFile(BytesIO(base64.b64decode(result["archive"]))) as archive:
+                for color in batch:
+                    self.assertIn(color + "/art_" + color.replace(" ", "_") + ".png", archive.namelist())
 
     def test_spaces_underscores_and_moss_alias(self):
         names = {

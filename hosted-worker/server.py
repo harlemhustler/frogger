@@ -36,8 +36,8 @@ def run_sort(payload):
     colors = payload.get("folders", list(DEFAULT_SORT_COLORS))
     if not isinstance(files, list) or not 1 <= len(files) <= 20:
         raise ValueError("Choose between 1 and 20 images.")
-    if not isinstance(colors, list) or not 1 <= len(colors) <= 30:
-        raise ValueError("Choose between 1 and 30 destination color folders.")
+    if not isinstance(colors, list) or not 1 <= len(colors) <= 200:
+        raise ValueError("Choose between 1 and 200 destination color folders.")
     colors = [safe_name(color, 80) for color in colors]
     if len({color.casefold() for color in colors}) != len(colors):
         raise ValueError("Destination folder names must be unique.")
