@@ -1,0 +1,32 @@
+name: FroggerDevice
+options:
+  bundleIdPrefix: com.harlemhustler
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  FroggerDevice:
+    type: application
+    platform: iOS
+    sources:
+      - path: FroggerDevice
+      - path: ../shared/native-bridge.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.harlemhustler.frogger
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: FROGGER
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SUPPORTS_MACCATALYST: NO
+schemes:
+  FroggerDevice:
+    build:
+      targets:
+        FroggerDevice: all

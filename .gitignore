@@ -2,3 +2,15 @@ __pycache__/
 *.pyc
 .venv/
 .env
+
+# Native build outputs and local signing
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/**/build/
+mobile/apple/build/
+mobile/apple/*.xcodeproj/
+mobile/apple/*.xcarchive/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
