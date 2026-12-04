@@ -154,3 +154,6 @@ const deviceHandle={async *values(){yield existingNavy},async getDirectoryHandle
 await drive.saveDevice({outputFiles:[{path:'Baby Blue/First.png',data:btoa('first')},{path:'Navy Blue/Second.png',data:btoa('second')}]},{handle:deviceHandle});
 assert.deepEqual(deviceEvents,['write:Navy_Blue/Second.png','create:Baby Blue','write:Baby Blue/First.png']);
 console.log('PASS native Device existing-folder-first ordering and missing folder creation.');
+const combined=await drive.sort([new File(['color'],'Design Navy_Blue.png'),new File(['custom'],'Design Front_View.png')],['Navy Blue','Front View']);
+assert.deepEqual(Array.from(combined.outputFiles,f=>f.path),['Navy Blue/Design Navy_Blue.png','Front View/Design Front_View.png']);
+console.log('PASS combined Color and Custom matching in one operation.');

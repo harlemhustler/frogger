@@ -5,12 +5,15 @@
   const parse = value => value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
   for (const scene of document.querySelectorAll('[data-scene="frogger"]')) {
     const panels = [...scene.querySelectorAll('.gorgon-frogger')];
-    const newStep = () => ({operation:'sort', mode:'color', colors:[...defaultSortColors], selected:new Set(defaultSortColors), custom:'', source:null, destination:null, preview:null, slide:0});
+    const newStep = () => ({operation:'sort', colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSortColors), custom:[], source:null, destination:null, preview:null, slide:0});
     const steps = [newStep()];
     let active=0, running=false, message='', sourceRevision=0;
     const find=(panel, selector)=>panel.querySelector(selector);
     const sourceFor=index=>index ? steps[index-1].destination : steps[0].source;
-    const criteria=step=>step.mode==='custom' ? parse(step.custom) : step.colors.filter(color=>step.selected.has(color));
+    const criteria=step=>{
+      const names=[...(step.colorEnabled?step.colors.filter(color=>step.selected.has(color)):[]),...(step.customEnabled?step.custom:[])];
+      return [...new Map(names.map(name=>[normalize(name),name])).values()];
+    };
     const valid=step=>{const names=criteria(step);return names.length>0&&names.every(validName)&&new Set(names.map(normalize)).size===names.length;};
     const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&folder.handle);
     const ready=()=>!!steps[0].source&&!steps[0].source.loading&&steps[0].source.files?.length&&steps.every(step=>step.operation==='sort'&&valid(step)&&realDestination(step.destination));
@@ -29,11 +32,17 @@
           }));
         }
         for(const input of grid.querySelectorAll('input')){input.checked=step.selected.has(input.dataset.froggerColor);input.disabled=running;}
-        find(panel,'[data-frogger-sort-color]').open=step.mode==='color';
-        find(panel,'[data-frogger-sort-custom]').open=step.mode==='custom';
-        const custom=find(panel,'[data-frogger-custom-keywords]');
-        if(document.activeElement!==custom)custom.value=step.custom;
-        find(panel,'[data-frogger-criteria-status]').textContent=valid(step)?criteria(step).length+' '+(step.mode==='color'?'colors':'keywords')+' selected.':'Choose at least one valid '+(step.mode==='color'?'color.':'keyword.');
+        find(panel,'[data-frogger-sort-color]').open=step.colorOpen;
+        find(panel,'[data-frogger-sort-custom]').open=step.customOpen;
+        find(panel,'[data-frogger-enable-color]').checked=step.colorEnabled;
+        find(panel,'[data-frogger-enable-custom]').checked=step.customEnabled;
+        const keywords=find(panel,'[data-frogger-keyword-list]');
+        keywords.replaceChildren(...step.custom.map((keyword,index)=>{
+          const item=document.createElement('li'),text=document.createElement('span'),remove=document.createElement('button');
+          text.textContent=keyword;remove.type='button';remove.textContent='×';remove.dataset.froggerRemoveKeyword=index;remove.setAttribute('aria-label','Remove '+keyword);remove.disabled=running;item.append(text,remove);return item;
+        }));
+        const countColor=step.colorEnabled?step.colors.filter(color=>step.selected.has(color)).length:0,countCustom=step.customEnabled?step.custom.length:0;
+        find(panel,'[data-frogger-criteria-status]').textContent=valid(step)?countColor+' colors · '+countCustom+' keywords active.':'Enable Color or Custom and add at least one criterion.';
         const source=sourceFor(active);
         for(const key of ['source','destination']){
           const folder=key==='source'?source:step.destination;
@@ -49,7 +58,7 @@
         }
         const run=find(panel,'[data-frogger-run]');run.disabled=running||!ready();run.textContent=running?'Sorting…':steps.length>1?'Run Chain':'Run Sort';
         const chain=find(panel,'[data-frogger-chain]');chain.hidden=false;chain.disabled=running||active!==steps.length-1||steps.length>=4||!realDestination(step.destination)||!valid(step);
-        for(const input of panel.querySelectorAll('[data-frogger-custom-keywords],[data-frogger-new-color],[data-frogger-add-color],[data-frogger-operation]'))input.disabled=running;
+        for(const input of panel.querySelectorAll('[data-frogger-custom-keywords],[data-frogger-add-keyword],[data-frogger-enable-color],[data-frogger-enable-custom],[data-frogger-new-color],[data-frogger-add-color],[data-frogger-operation]'))input.disabled=running;
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:null;
         const entries=folder?.entries||[];step.slide=Math.min(step.slide,Math.max(0,entries.length-1));
         find(panel,'[data-frogger-folder-title]').textContent=folder?.name||'Folder contents';
@@ -76,7 +85,7 @@
     }
     for(const panel of panels){
       const field=find(panel,'[data-frogger-criteria]');
-      field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><details data-frogger-sort-color open><summary>Color</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details><details data-frogger-sort-custom><summary>Custom</summary><label>Keywords in file titles<textarea data-frogger-custom-keywords placeholder="One keyword or phrase per line" rows="4"></textarea></label><small>Separate keywords with a new line or comma. Each match uses that keyword as its folder name.</small></details></div><p data-frogger-criteria-status role="status"></p>';
+      field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-color>Color</label><details data-frogger-sort-color><summary>Choose colors</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details></section><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-custom>Custom</label><details data-frogger-sort-custom><summary>Choose keywords</summary><form class="frogger-keyword-entry"><input data-frogger-custom-keywords aria-label="Custom keyword" placeholder="Enter a keyword or phrase" maxlength="80"><button type="submit" data-frogger-add-keyword>Add</button></form><ul data-frogger-keyword-list aria-label="Added keywords"></ul><small>Added keywords appear below. Enable Custom to include them in sorting.</small></details></section></div><p data-frogger-criteria-status role="status"></p>';
       const run=find(panel,'[data-frogger-run]'), chain=find(panel,'[data-frogger-chain]');
       const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain);
       const picker=find(panel,'[data-frogger-picker]');let pending=null;
@@ -85,14 +94,19 @@
         if(files.length){sourceRevision++;setFolder(pending,'source',{name:files[0].webkitRelativePath?.split('/')[0]||'Device images',device:true},files);}
         pending=null;
       });
-      for(const mode of ['color','custom'])find(panel,'[data-frogger-sort-'+mode+'] summary').addEventListener('click',event=>{
-        event.preventDefault();if(running)return;steps[active].mode=mode;message='';render();
+      for(const category of ['color','custom'])find(panel,'[data-frogger-sort-'+category+'] summary').addEventListener('click',event=>{
+        event.preventDefault();if(running)return;steps[active][category+'Open']=!steps[active][category+'Open'];render();
       });
-      panel.addEventListener('input',event=>{
-        if(event.target.hasAttribute('data-frogger-custom-keywords')){steps[active].custom=event.target.value;steps[active].mode='custom';message='';render();}
+      find(panel,'.frogger-keyword-entry').addEventListener('submit',event=>{
+        event.preventDefault();if(running)return;
+        const input=find(panel,'[data-frogger-custom-keywords]'),keyword=input.value.trim(),step=steps[active];
+        if(!validName(keyword)){message='Enter a valid keyword or phrase.';render();return;}
+        if(step.custom.some(item=>normalize(item)===normalize(keyword))){message='That keyword is already added.';render();return;}
+        step.custom.push(keyword);input.value='';message='';render();input.focus();
       });
       panel.addEventListener('change',event=>{
-        if(event.target.hasAttribute('data-frogger-color')){const step=steps[active],color=event.target.dataset.froggerColor;event.target.checked?step.selected.add(color):step.selected.delete(color);step.mode='color';message='';render();}
+        if(event.target.hasAttribute('data-frogger-color')){const step=steps[active],color=event.target.dataset.froggerColor;event.target.checked?step.selected.add(color):step.selected.delete(color);message='';render();}
+        for(const category of ['color','custom'])if(event.target.hasAttribute('data-frogger-enable-'+category)){steps[active][category+'Enabled']=event.target.checked;message='';render();}
         if(event.target.hasAttribute('data-frogger-operation')){steps[active].operation=event.target.value;render();}
       });
       panel.addEventListener('click',async event=>{
@@ -101,7 +115,8 @@
         if(button.hasAttribute('data-frogger-add-color')){
           const input=find(panel,'[data-frogger-new-color]'),name=input.value.trim();
           if(!validName(name))message='Enter a valid color name.';
-          else{const existing=step.colors.find(color=>normalize(color)===normalize(name));if(!existing)step.colors.push(name);step.selected.add(existing||name);step.mode='color';input.value='';}
+          else{const existing=step.colors.find(color=>normalize(color)===normalize(name));if(!existing)step.colors.push(name);step.selected.add(existing||name);input.value='';}
+        }else if(button.hasAttribute('data-frogger-remove-keyword')){step.custom.splice(Number(button.dataset.froggerRemoveKeyword),1);
         }else if(button.hasAttribute('data-frogger-step'))active=Number(button.dataset.froggerStep);
         else if(button.hasAttribute('data-frogger-chain')){steps.push(newStep());active=steps.length-1;}
         else if(button.hasAttribute('data-frogger-view'))step.preview=button.dataset.froggerView;
