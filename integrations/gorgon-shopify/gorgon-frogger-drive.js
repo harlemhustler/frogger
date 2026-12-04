@@ -1,5 +1,8 @@
 /* Google Drive connection for the tablet-friendly Frogger destination. */
 (() => {
+  const browserStyle = document.createElement('style');
+  browserStyle.textContent = "\ndialog.frogger-browser{box-sizing:border-box!important;width:calc(100% - 24px)!important;max-width:680px!important;max-height:90vh!important;max-height:90dvh!important;margin:auto!important;padding:16px!important;border:1px solid #cbd5e1!important;border-radius:8px!important;background:#fff!important;color:#1f2937!important;font:16px/1.4 Arial,sans-serif!important;text-align:left!important;overflow:auto!important;box-shadow:0 12px 40px #0004!important}\ndialog.frogger-browser::backdrop{background:#0007}\n.frogger-browser *{box-sizing:border-box!important;letter-spacing:normal!important;text-transform:none!important}\n.frogger-browser h2{margin:0 0 12px!important;font:600 18px/1.4 Arial,sans-serif!important;color:#111827!important}\n.frogger-browser button{appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;min-height:44px!important;width:auto!important;max-width:100%!important;margin:0!important;padding:10px 12px!important;border:1px solid #cbd5e1!important;border-radius:4px!important;background:#fff!important;color:#1f2937!important;font:400 14px/1.4 Arial,sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important;box-shadow:none!important;cursor:pointer!important}\n.frogger-browser button:hover{background:#f1f5f9!important}\n.frogger-browser button:disabled{opacity:.45!important;cursor:default!important}\n.frogger-browser button:focus-visible,.frogger-browser input:focus-visible{outline:2px solid #2563eb!important;outline-offset:2px!important}\n.frogger-browser .frogger-browser-nav{display:flex!important;flex-wrap:wrap!important;gap:4px!important;margin:0 0 12px!important;padding:0 0 12px!important;border-bottom:1px solid #e2e8f0!important}\n.frogger-browser .frogger-browser-search{display:flex!important;gap:8px!important;margin:0 0 12px!important}\n.frogger-browser input{appearance:none!important;min-width:0!important;width:100%!important;flex:1!important;min-height:44px!important;margin:0!important;padding:10px!important;border:1px solid #cbd5e1!important;border-radius:4px!important;background:white!important;color:#111827!important;font:16px/1.4 Arial,sans-serif!important}\n.frogger-browser .frogger-browser-path{display:flex!important;flex-wrap:wrap!important;gap:4px!important;align-items:center!important;margin:0 0 8px!important;font-size:14px!important;overflow-wrap:anywhere!important}\n.frogger-browser-path button{border:0!important;padding:6px!important;color:#1d4ed8!important;min-height:44px!important}\n.frogger-browser-path button+button:before{content:' / ';color:#64748b;margin-right:8px}\n.frogger-browser .frogger-browser-rows{display:flex!important;flex-direction:column!important;gap:0!important;min-height:100px!important;max-height:38vh!important;overflow:auto!important;border:1px solid #e2e8f0!important;border-radius:4px!important;margin:0!important}\n.frogger-browser-rows button{flex-shrink:0!important;width:100%!important;border:0!important;border-bottom:1px solid #e2e8f0!important;border-radius:0!important;text-align:left!important}\n.frogger-browser-rows button:before{content:'';display:block;flex:0 0 18px;width:18px;height:13px;margin-right:12px;border:1px solid #64748b;border-radius:2px;background:#f1f5f9}\n.frogger-browser .frogger-browser-status{margin:10px 0!important;color:#64748b!important;font:14px/1.4 Arial,sans-serif!important;overflow-wrap:anywhere!important}\n.frogger-browser .frogger-browser-actions{display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;padding-top:12px!important;border-top:1px solid #e2e8f0!important;margin-top:12px!important}\n.frogger-browser-actions button:first-child{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}\ndialog.frogger-provider{max-width:400px!important;display:revert!important}\n.frogger-provider>button{margin:4px!important}\n";
+  document.head.append(browserStyle);
   const scope = 'https://www.googleapis.com/auth/drive';
   const api = 'https://www.googleapis.com/drive/v3';
   const folderType = 'application/vnd.google-apps.folder';
@@ -92,34 +95,37 @@
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
       dialog.setAttribute('aria-label', 'Choose Google Drive ' + kind + ' folder');
-      dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;width:min(92vw,540px);max-height:85dvh;padding:18px';
+      dialog.className = 'frogger-browser';
       const title = document.createElement('h2');
-      title.textContent = 'Google Drive ' + kind;
+      title.textContent = kind === 'source' ? 'Choose source folder' : 'Choose destination folder';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
-      const location = document.createElement('p');
+      status.className = 'frogger-browser-status';
+      const location = document.createElement('nav');
+      location.className = 'frogger-browser-path';
+      location.setAttribute('aria-label', 'Folder path');
       const rows = document.createElement('div');
-      rows.style.cssText = 'display:grid;gap:8px;max-height:45dvh;overflow:auto;margin:12px 0';
+      rows.className = 'frogger-browser-rows';
       const actions = document.createElement('div');
-      actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+      actions.className = 'frogger-browser-actions';
       function button(label, action) {
         const element = document.createElement('button');
         element.type = 'button';
         element.textContent = label;
-        element.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;border:0;border-radius:7px;padding:10px 14px;text-align:left';
+
         element.addEventListener('click', action);
         return element;
       }
       let current, stack = [], busy = false, revision = 0;
       const navigation = document.createElement('div');
-      navigation.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
+      navigation.className = 'frogger-browser-nav';
       const search = document.createElement('form');
-      search.style.cssText = 'display:flex;gap:8px;margin:12px 0';
+      search.className = 'frogger-browser-search';
       const query = document.createElement('input');
       query.type = 'search';
       query.placeholder = 'Search all Drive folders';
       query.setAttribute('aria-label', 'Search all Drive folders');
-      query.style.cssText = 'min-width:0;flex:1;padding:10px;color:#103d30;background:#fff;border-radius:7px';
+
       const searchButton = button('Search', () => {});
       searchButton.type = 'submit';
       search.append(query, searchButton);
@@ -156,7 +162,7 @@
         const term = query.value.trim();
         collection(term ? 'Search: ' + term : 'All Drive folders', term ? "name contains '" + quote(term) + "'" : '');
       });
-      const use = button('Google Drive', () => {
+      const use = button('Select Folder', () => {
         if (!busy && current) { resolve(current); dialog.close(); }
       });
       use.disabled = true;
@@ -191,7 +197,7 @@
         } finally { if (version === revision) busy = false; }
       }
       dialog.addEventListener('close', () => { revision++; resolve(null); dialog.remove(); });
-      dialog.append(title, status, location, rows, actions, navigation, search);
+      dialog.append(title, navigation, search, location, rows, status, actions);
       document.body.append(dialog);
       dialog.showModal();
       if (token && Date.now() < expires) browse({id:'root'}, false);
@@ -300,7 +306,7 @@
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
       dialog.setAttribute('aria-label', 'Choose ' + kind);
-      dialog.style.cssText = 'background:#103d30;color:#fff;border:1px solid #c9a84f;border-radius:12px;padding:18px';
+      dialog.className = 'frogger-browser frogger-provider';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       let googleButton;
@@ -309,7 +315,7 @@
         button.type = 'button';
         button.textContent = label;
         if (label === 'Google Drive') { googleButton = button; button.disabled = true; }
-        button.style.cssText = 'min-height:44px;background:#c9a84f;color:#103d30;border:0;border-radius:7px;padding:10px 16px;margin:6px';
+
         button.addEventListener('click', async () => {
           try {
             if (label === 'Device') {
