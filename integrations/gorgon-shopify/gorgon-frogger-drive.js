@@ -233,6 +233,10 @@
   }
   const normalizeName=value=>value.toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
   async function readFolder(folder){
+    if(folder.native){
+      const response=await window.FroggerNative.readFiles({directoryId:folder.id});
+      return response.files.map(file=>new File([Uint8Array.from(atob(file.data),char=>char.charCodeAt(0))],file.name));
+    }
     if(folder.drive)return readSource(folder);
     const files=[];
     async function walk(handle){for await(const item of handle.values()){
@@ -355,6 +359,12 @@
         button.addEventListener('click', async () => {
           try {
             if (label === 'Device') {
+              if (window.FroggerNative) {
+                const folder = await window.FroggerNative.chooseDirectory({mode:kind});
+                resolve({...folder, device:true, native:true});
+                dialog.close();
+                return;
+              }
               if (kind === 'source') {
                 onDevice?.();
                 resolve({provider:'device'});
@@ -388,6 +398,12 @@
     });
   }
   async function saveDevice(result, destination, progress = () => {}) {
+    if(destination.native){
+      const response=await window.FroggerNative.writeFiles({directoryId:destination.id,files:result.outputFiles.map(({path,data})=>({path,data}))});
+      progress(response.saved,result.outputFiles.length);
+      if(response.errors?.length)throw Error(response.saved+' saved; '+response.errors.length+' failed: '+response.errors.map(item=>item.path+': '+item.error).join('; '));
+      return response;
+    }
     const folders=[];
     for await(const entry of destination.handle.values())if(entry.kind==='directory')folders.push(entry);
     const existingFor=name=>folders.find(folder=>normalizeName(folder.name)===normalizeName(name));

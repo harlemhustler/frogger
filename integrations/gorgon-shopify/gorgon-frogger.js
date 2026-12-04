@@ -15,7 +15,7 @@
       return [...new Map(names.map(name=>[normalize(name),name])).values()];
     };
     const valid=step=>{const names=criteria(step);return names.length>0&&names.every(validName)&&new Set(names.map(normalize)).size===names.length;};
-    const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&folder.handle);
+    const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&(folder.handle||folder.native&&folder.id));
     const ready=()=>!!steps[0].source&&!steps[0].source.loading&&steps[0].source.files?.length&&steps.every(step=>step.operation==='sort'&&valid(step)&&realDestination(step.destination));
     function render() {
       const step=steps[active];
@@ -78,7 +78,7 @@
       const revision=++sourceRevision;
       setFolder(index,'source',{...folder,loading:true});
       try{
-        const files=await window.GorgonFroggerDrive.readSource(folder);
+        const files=await (folder.native?window.GorgonFroggerDrive.readFolder(folder):window.GorgonFroggerDrive.readSource(folder));
         if(revision!==sourceRevision)return;
         setFolder(index,'source',folder,files);
       }catch(error){if(revision===sourceRevision){steps[index].source.loading=false;message=error.message;render();}}
@@ -126,6 +126,7 @@
           try{
             if(key==='source'){
               const choice=await window.GorgonFroggerDrive.chooseSource(()=>{pending=index;picker.value='';picker.setAttribute('webkitdirectory','');picker.multiple=true;picker.click();});
+              if(choice?.native)await loadSource(index,choice);
               if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source');if(folder)await loadSource(index,folder);}
             }else{
               let folder=await window.GorgonFroggerDrive.chooseDestination();

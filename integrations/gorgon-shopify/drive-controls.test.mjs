@@ -157,3 +157,21 @@ console.log('PASS native Device existing-folder-first ordering and missing folde
 const combined=await drive.sort([new File(['color'],'Design Navy_Blue.png'),new File(['custom'],'Design Front_View.png')],['Navy Blue','Front View']);
 assert.deepEqual(Array.from(combined.outputFiles,f=>f.path),['Navy Blue/Design Navy_Blue.png','Front View/Design Front_View.png']);
 console.log('PASS combined Color and Custom matching in one operation.');
+
+let nativeMode, nativeReads=0, nativeWrites=0;
+window.FroggerNative={
+ async chooseDirectory(params){nativeMode=params.mode;return {id:'native-grant',name:'Selected Device Folder'}},
+ async readFiles(params){assert.equal(params.directoryId,'native-grant');nativeReads++;return {files:[{name:'Design Soft_Olive.png',data:btoa('device-original')}]};},
+ async writeFiles(params){assert.equal(params.directoryId,'native-grant');assert.equal(params.files[0].path,'Soft Olive/Design Soft_Olive.png');assert.equal(atob(params.files[0].data),'device-original');nativeWrites++;return {saved:1,errors:[]};}
+};
+const nativeSelection=drive.chooseDestination();
+await document.body.children.at(-1).children[0].handlers.click();
+const nativeFolder=await nativeSelection;
+assert.equal(nativeFolder.native,true);assert.equal(nativeMode,'destination');
+const nativeSource=drive.chooseSource(()=>{throw Error('Native source must not open a browser upload picker')});
+await document.body.children.at(-1).children[0].handlers.click();
+assert.equal((await nativeSource).id,'native-grant');assert.equal(nativeMode,'source');
+const nativeFiles=await drive.readFolder(nativeFolder);
+await drive.saveDevice(await drive.sort(nativeFiles,['Soft Olive']),nativeFolder,()=>{});
+assert.equal(nativeReads,1);assert.equal(nativeWrites,1);
+console.log('PASS native folder selection before sort, retained grant, chain read and exact-byte native save.');

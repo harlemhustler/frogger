@@ -26,6 +26,7 @@ final class FolderStore {
     }
     Uri last() { String last=prefs.getString("last",null); return last==null?null:Uri.parse(last); }
     private DocumentFile resolve(String id, boolean writable) throws Exception {
+        UUID.fromString(id);
         String raw=prefs.getString(id,null);
         if(raw==null) throw new Exception("Choose the device folder again.");
         DocumentFile folder=DocumentFile.fromTreeUri(context,Uri.parse(raw));

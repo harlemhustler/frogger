@@ -22,14 +22,24 @@ final class FolderStore {
         defaults.set(bookmark, forKey: "frogger.folder." + id)
         return ["id": id, "name": url.lastPathComponent, "native": true, "device": true]
     }
-    private func access<T>(_ id: String, operation: (URL) throws -> T) throws -> T {
-        guard let data = defaults.data(forKey: "frogger.folder." + id) else { throw FolderError.message("Choose the device folder again.") }
+    private func access<T>(_ id: String, writing: Bool = false, operation: @escaping (URL) throws -> T) throws -> T {
+        guard UUID(uuidString: id) != nil, let data = defaults.data(forKey: "frogger.folder." + id) else { throw FolderError.message("Choose the device folder again.") }
         var stale = false
         let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
         guard url.startAccessingSecurityScopedResource() else { throw FolderError.message("Device folder access expired. Choose it again.") }
         defer { url.stopAccessingSecurityScopedResource() }
         if stale { defaults.set(try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil), forKey: "frogger.folder." + id) }
-        return try operation(url.resolvingSymlinksInPath())
+        var result: Result<T, Error>?
+        var coordinationError: NSError?
+        let coordinated: (URL) -> Void = { coordinatedURL in
+            result = Result { try operation(coordinatedURL.resolvingSymlinksInPath()) }
+        }
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        if writing { coordinator.coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError, byAccessor: coordinated) }
+        else { coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError, byAccessor: coordinated) }
+        if let error = coordinationError { throw error }
+        guard let result else { throw FolderError.message("Cannot access the selected folder.") }
+        return try result.get()
     }
     private func inside(_ child: URL, root: URL) throws {
         let path = child.resolvingSymlinksInPath().path
@@ -41,7 +51,7 @@ final class FolderStore {
         return parts
     }
     func readFiles(id: String) throws -> [String: Any] {
-        try access(id) { root in
+        try access(id) { [self] root in
             var files: [[String: Any]] = [], total = 0
             guard let iterator = manager.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey], options: [.skipsHiddenFiles]) else { throw FolderError.message("Cannot read device folder.") }
             for case let url as URL in iterator {
@@ -63,7 +73,7 @@ final class FolderStore {
         }
     }
     func writeFiles(id: String, files: [[String: Any]]) throws -> [String: Any] {
-        try access(id) { root in
+        try access(id, writing: true) { [self] root in
             guard files.count <= 20 else { throw FolderError.message("At most 20 outputs are allowed.") }
             var total = 0
             for file in files {
@@ -118,7 +128,10 @@ final class FolderStore {
                             break
                         }
                         let existing = try output.resourceValues(forKeys: [.isSymbolicLinkKey, .fileSizeKey])
-                        if existing.isSymbolicLink != true && existing.fileSize == bytes.count && (try Data(contentsOf: output)) == bytes { break }
+                        if existing.isSymbolicLink != true, existing.fileSize == bytes.count {
+                            let current = try Data(contentsOf: output)
+                            if current == bytes { break }
+                        }
                         counter += 1
                     }
                     successes.append(["path": folder.lastPathComponent + "/" + output.lastPathComponent])
