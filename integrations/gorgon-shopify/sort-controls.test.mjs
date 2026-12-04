@@ -72,8 +72,9 @@ console.log('PASS Run readiness without Proceed or Quick Actions, and visible Ch
 let autoConnected=0, sortedRequest=0, savedResult=0;
 window.GorgonConnections.create=()=>({async connect(){autoConnected++},async request(path){assert.equal(path,'run');sortedRequest++;return {outputFiles:[]}}});
 window.GorgonFroggerDrive.saveDevice=async()=>{savedResult++};
+window.GorgonFroggerDrive.sort=async(files,folders)=>{sortedRequest++;return {outputFiles:[]}};
 await click('run');
-assert.equal(autoConnected,1);
+assert.equal(autoConnected,0,'Sort must never open the legacy backend connection');
 assert.equal(sortedRequest,1);
 assert.equal(savedResult,1);
-console.log('PASS Run connects, executes and saves without a separate Start.');
+console.log('PASS Run sorts and saves without any backend connection or sign-in.');

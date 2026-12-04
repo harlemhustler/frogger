@@ -178,27 +178,11 @@
             running = true;
             message = 'Uploading and sorting images...';
             render();
-            if (!connected) {
-              message = 'Connecting Frogger…'; render();
-              connection ||= window.GorgonConnections.create('frogger');
-              await connection.connect();
-              connected = true;
-            }
-            const uploads = [];
-            for (const file of files) {
-              const encoded = await new Promise((resolve,reject)=>{
-                const reader = new FileReader();
-                reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-                reader.onerror=()=>reject(new Error('Could not read source image.'));
-                reader.readAsDataURL(file);
-              });
-              uploads.push({name:file.name,data:encoded});
-            }
             if (destination.device && !destination.handle) {
-              if (!artifact?.archive) artifact = await connection.request('run',{operation:'sort',folders,files:uploads});
+              if (!artifact?.archive) artifact = await window.GorgonFroggerDrive.sort(files, folders, true);
               message = 'Sorted. Tap Save to Device to choose where to save the ZIP.';
             } else {
-              if (!artifact?.outputFiles) artifact = await connection.request('run',{operation:'sort',folders,files:uploads,output:'files'});
+              if (!artifact?.outputFiles) artifact = await window.GorgonFroggerDrive.sort(files, folders);
               if (destination.device) {
                 await window.GorgonFroggerDrive.saveDevice(artifact, destination);
                 message = 'Saved sorted images to Device / ' + destination.name + '.';

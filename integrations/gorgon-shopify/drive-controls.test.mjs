@@ -43,7 +43,7 @@ const window={google:{accounts:{oauth2:{
   initTokenClient(config){client=config;return config;},
   hasGrantedAllScopes(){return true;}
 }}}};
-const context={window,document,fetch,Headers,Response,Blob,File,URL,URLSearchParams,crypto:webcrypto,Date,atob};
+const context={window,document,fetch,Headers,Response,Blob,File,URL,URLSearchParams,crypto:webcrypto,Date,atob,btoa,TextEncoder};
 vm.runInNewContext(fs.readFileSync(new URL('./gorgon-frogger-drive.js',import.meta.url),'utf8'),context);
 const drive=window.GorgonFroggerDrive;
 const provider=drive.chooseDestination();
@@ -123,3 +123,13 @@ await new Promise(resolve=>setImmediate(resolve));
 await document.body.children.at(-1).children[1].handlers.click();
 assert.equal((await driveSourceChoice).provider,'drive');
 console.log('PASS shared source provider menu and direct Drive authorization.');
+
+const localResult=await drive.sort([
+ new File(['original'],'Bear Navy_Blue.png'),new File(['olive'],'Bear Soft_Olive.png'),
+ new File(['moss'],'Bear Moss_green.png'),new File(['other'],'Other.png'),new File(['skip'],'Bear_nobg.png')
+],['Blue','Navy Blue','Soft Olive','Deep Moss Green'],true);
+assert.deepEqual(Array.from(localResult.outputFiles,f=>f.path),['Navy Blue/Bear Navy_Blue.png','Soft Olive/Bear Soft_Olive.png','Deep Moss Green/Bear Moss_green.png','Unsorted/Other.png']);
+assert.equal(atob(localResult.outputFiles[0].data),'original');
+assert.equal(localResult.unsorted,1);
+fs.writeFileSync(new URL('../../verification/drive-2026-12-03/local-sort-test.zip',import.meta.url),Buffer.from(localResult.archive,'base64'));
+console.log('PASS local sort phrase matching, underscores, alias, originals, nobg skipping and ZIP generation.');

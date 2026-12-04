@@ -380,5 +380,61 @@
       }
     }
   }
-  window.GorgonFroggerDrive = {chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+
+  // Filename sorting needs no remote worker or second GORGON login.
+  async function sort(files, folders, archive = false) {
+    const normalize = value => value.toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+    const outputFiles = [], occupied = new Set();
+    let unsorted = 0;
+    for (const file of files) {
+      const stem = file.name.replace(/\.[^.]+$/, '');
+      if (/(?:^| )(?:nobg|no bg)$/.test(normalize(stem))) continue;
+      const name = ' ' + normalize(stem) + ' ';
+      const matches = [];
+      for (const folder of folders) {
+        const color = normalize(folder);
+        for (const phrase of color === 'deep moss green' ? [color,'moss green'] : [color]) {
+          if (name.includes(' ' + phrase + ' ')) matches.push({folder,length:phrase.length,exact:phrase===color});
+        }
+      }
+      matches.sort((a,b)=>b.length-a.length || Number(b.exact)-Number(a.exact));
+      const color = matches[0]?.folder || 'Unsorted';
+      if (!matches.length) unsorted++;
+      let filename = file.name, counter = 2;
+      const dot = filename.lastIndexOf('.');
+      while (occupied.has(color+'/'+filename)) filename = file.name.slice(0,dot)+'_'+counter+++file.name.slice(dot);
+      const path = color+'/'+filename;
+      occupied.add(path);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = '';
+      for (let i=0;i<bytes.length;i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
+      outputFiles.push({path,data:btoa(binary)});
+    }
+    const result = {jobId:crypto.randomUUID(),status:'completed',outputFiles,unsorted};
+    if (archive) {
+      // ZIP STORE preserves original bytes, without a network dependency.
+      const chunks=[], central=[]; let offset=0;
+      const encoder = new TextEncoder();
+      for (const file of outputFiles) {
+        const name=encoder.encode(file.path), data=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0));
+        let crc=0xffffffff;
+        for(const byte of data){crc^=byte;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+        crc=(crc^0xffffffff)>>>0;
+        const local=new Uint8Array(30+name.length), v=new DataView(local.buffer);
+        v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,0x21,true);
+        v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);local.set(name,30);
+        const entry=new Uint8Array(46+name.length), c=new DataView(entry.buffer);
+        c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(14,0x21,true);
+        c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,offset,true);entry.set(name,46);
+        chunks.push(local,data);central.push(entry);offset+=local.length+data.length;
+      }
+      const size=central.reduce((sum,item)=>sum+item.length,0), end=new Uint8Array(22), v=new DataView(end.buffer);
+      v.setUint32(0,0x06054b50,true);v.setUint16(8,central.length,true);v.setUint16(10,central.length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);
+      const bytes=new Uint8Array(await new Blob([...chunks,...central,end]).arrayBuffer());
+      let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+      result.archive=btoa(binary);
+    }
+    return result;
+  }
+  window.GorgonFroggerDrive = {sort, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();
