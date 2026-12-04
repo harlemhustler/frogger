@@ -2,7 +2,7 @@
   const defaultSortColors = ["Baby Blue", "Black", "Burnt Brown", "Burnt Orange", "Deep Moss Green", "Deep Purple", "Gold", "Grey", "Lavender", "Navy Blue", "Pink", "Red", "Soft Olive", "Teal", "White", "Yellow", "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "goldenrod", "gray", "green", "greenyellow", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "plum", "powderblue", "purple", "rebeccapurple", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey", "snow", "springgreen", "steelblue", "tan", "thistle", "tomato", "turquoise", "violet", "wheat", "whitesmoke", "yellowgreen"];
   for (const scene of document.querySelectorAll('[data-scene="frogger"]')) {
     const panels = [...scene.querySelectorAll('.gorgon-frogger')];
-    const newStep = () => ({operation: '', source: null, destination: null, preview: null, slide: 0, variants: [...defaultSortColors], criteriaReady: false});
+    const newStep = () => ({operation: 'sort', source: null, destination: null, preview: null, slide: 0, variants: [...defaultSortColors], criteriaReady: false});
     const steps = [newStep()];
     let active = 0;
     let message = '';
@@ -14,8 +14,13 @@
     const operations = {sort: 'Sort', background_removal: 'Background remove'};
     const find = (panel, selector) => panel.querySelector(selector);
 
+    function validVariants(step) {
+      const names = step.variants.map(name=>name.trim());
+      return names.length > 0 && names.every(name=>name && name.length<=80 && !/[\\/:*?"<>|\x00-\x1f]/.test(name) && !name.startsWith('.') && !['unsorted','no bg'].includes(name.toLowerCase())) && new Set(names.map(name=>name.toLowerCase())).size === names.length;
+    }
     function render() {
       const step = steps[active];
+      step.criteriaReady = validVariants(step);
       const folders = {source: sourceFor(active), destination: step.destination};
       for (const panel of panels) {
         const help = panel.querySelector('.frogger-run-controls small');
@@ -42,7 +47,7 @@
         find(panel,'[data-frogger-add-variant]').disabled = running || step.variants.length >= 200;
         find(panel,'[data-frogger-proceed]').disabled = running;
         find(panel,'[data-frogger-criteria-status]').textContent = step.criteriaReady ? 'Ready: ' + step.variants.map(v=>v.trim()).join(', ') : 'Enter each color handle, then proceed.';
-        find(panel,'[data-frogger-run]').disabled = running || !connected || !step.criteriaReady || step.operation !== 'sort';
+        find(panel,'[data-frogger-run]').disabled = running || !step.criteriaReady || step.operation !== 'sort' || !sourceFor(active)?.files?.length || !step.destination || steps.length !== 1;
         find(panel,'[data-frogger-run]').textContent = running ? 'Sorting...' : 'Run Sort';
         find(panel,'[data-frogger-download]').hidden = !artifact?.archive;
         find(panel,'[data-frogger-download]').textContent = 'Save to Device';
@@ -166,13 +171,19 @@
               throw new Error('Choose 1 to 20 source images totaling at most 8 MiB.');
             }
             const folders = steps[0].variants.map(name=>name.trim());
-            if (!steps[0].criteriaReady) throw new Error('Confirm your variant handles with Proceed.');
+            if (!validVariants(steps[0])) throw new Error('Enter valid, unique color names.');
             if (!folders.length) throw new Error('Select destination color folders or enter their names.');
             const destination = steps[0].destination;
             if (!destination?.drive && !destination?.device) throw new Error('Choose a destination.');
             running = true;
             message = 'Uploading and sorting images...';
             render();
+            if (!connected) {
+              message = 'Connecting Frogger…'; render();
+              connection ||= window.GorgonConnections.create('frogger');
+              await connection.connect();
+              connected = true;
+            }
             const uploads = [];
             for (const file of files) {
               const encoded = await new Promise((resolve,reject)=>{
