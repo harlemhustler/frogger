@@ -3,6 +3,9 @@
   const browserStyle = document.createElement('style');
   browserStyle.textContent = "\ndialog.frogger-browser{box-sizing:border-box!important;width:calc(100% - 24px)!important;max-width:680px!important;max-height:90vh!important;max-height:90dvh!important;margin:auto!important;padding:16px!important;border:1px solid #567367!important;border-radius:8px!important;background:#103d30!important;color:#f3f4ef!important;font:16px/1.4 Arial,sans-serif!important;text-align:left!important;overflow:auto!important;box-shadow:0 12px 40px #0004!important}\ndialog.frogger-browser::backdrop{background:#0007}\n.frogger-browser *{box-sizing:border-box!important;letter-spacing:normal!important;text-transform:none!important}\n.frogger-browser h2{margin:0 0 12px!important;font:600 18px/1.4 Arial,sans-serif!important;color:#f3f4ef!important}\n.frogger-browser button{appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;min-height:44px!important;width:auto!important;max-width:100%!important;margin:0!important;padding:10px 12px!important;border:1px solid #567367!important;border-radius:4px!important;background:#103d30!important;color:#f3f4ef!important;font:400 14px/1.4 Arial,sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important;box-shadow:none!important;cursor:pointer!important}\n.frogger-browser button:hover{background:#1a4b3b!important}\n.frogger-browser button:disabled{opacity:.45!important;cursor:default!important}\n.frogger-browser button:focus-visible,.frogger-browser input:focus-visible{outline:2px solid #c9a84f!important;outline-offset:2px!important}\n.frogger-browser .frogger-browser-nav{display:flex!important;flex-wrap:wrap!important;gap:4px!important;margin:0 0 12px!important;padding:0 0 12px!important;border-bottom:1px solid #567367!important}\n.frogger-browser .frogger-browser-search{display:flex!important;gap:8px!important;margin:0 0 12px!important}\n.frogger-browser input{appearance:none!important;min-width:0!important;width:100%!important;flex:1!important;min-height:44px!important;margin:0!important;padding:10px!important;border:1px solid #567367!important;border-radius:4px!important;background:#103d30!important;color:#f3f4ef!important;font:16px/1.4 Arial,sans-serif!important}\n.frogger-browser .frogger-browser-path{display:flex!important;flex-wrap:wrap!important;gap:4px!important;align-items:center!important;margin:0 0 8px!important;font-size:14px!important;overflow-wrap:anywhere!important}\n.frogger-browser-path button{border:0!important;padding:6px!important;color:#e5c771!important;min-height:44px!important}\n.frogger-browser-path button+button:before{content:' / ';color:#b9c9be;margin-right:8px}\n.frogger-browser .frogger-browser-rows{display:flex!important;flex-direction:column!important;gap:0!important;min-height:100px!important;max-height:38vh!important;overflow:auto!important;border:1px solid #567367!important;border-radius:4px!important;margin:0!important}\n.frogger-browser-rows button{flex-shrink:0!important;width:100%!important;border:0!important;border-bottom:1px solid #567367!important;border-radius:0!important;text-align:left!important}\n.frogger-browser-rows button:before{content:'';display:block;flex:0 0 18px;width:18px;height:13px;margin-right:12px;border:1px solid #b9c9be;border-radius:2px;background:#1a4b3b}\n.frogger-browser .frogger-browser-status{margin:10px 0!important;color:#b9c9be!important;font:14px/1.4 Arial,sans-serif!important;overflow-wrap:anywhere!important}\n.frogger-browser .frogger-browser-actions{display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;padding-top:12px!important;border-top:1px solid #567367!important;margin-top:12px!important}\n.frogger-browser-actions button:first-child{background:#c9a84f!important;border-color:#c9a84f!important;color:#103d30!important}\ndialog.frogger-provider{max-width:400px!important;display:revert!important}\n.frogger-provider>button{margin:4px!important}\n";
   document.head.append(browserStyle);
+  const criteriaStyle=document.createElement('style');
+  criteriaStyle.textContent='.gorgon-frogger .frogger-sort-dropdowns{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gorgon-frogger .frogger-sort-dropdowns details{min-width:0;border:1px solid #567367;border-radius:6px;padding:12px;background:#103d30;color:#f3f4ef}.gorgon-frogger .frogger-sort-dropdowns summary{cursor:pointer;color:#e5c771;font-weight:600;min-height:32px}.gorgon-frogger [data-frogger-color-list]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px!important;max-height:280px;overflow:auto;margin:12px 0}.gorgon-frogger [data-frogger-color-list] label{display:flex!important;align-items:center;gap:8px;margin:0!important;min-height:36px;font-size:14px}.gorgon-frogger [data-frogger-color-list] input{appearance:auto!important;width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;accent-color:#c9a84f;margin:0!important}.gorgon-frogger .frogger-add-color{display:flex;gap:8px;flex-wrap:wrap}.gorgon-frogger .frogger-add-color input{min-width:100px;flex:1}.gorgon-frogger [data-frogger-custom-keywords]{width:100%;margin:10px 0;padding:10px;box-sizing:border-box;background:#103d30;color:#fff;border:1px solid #567367;border-radius:4px;font:16px/1.4 Arial,sans-serif}.gorgon-frogger .frogger-execution-actions{display:flex!important;flex-wrap:wrap;gap:10px;grid-column:1/-1}.gorgon-frogger .frogger-execution-actions button{width:auto!important;min-width:100px}.gorgon-frogger .frogger-sort-dropdowns small{display:block}@media(max-width:640px){.gorgon-frogger .frogger-sort-dropdowns{grid-template-columns:1fr}.gorgon-frogger [data-frogger-color-list]{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+  document.head.append(criteriaStyle);
   const scope = 'https://www.googleapis.com/auth/drive';
   const api = 'https://www.googleapis.com/drive/v3';
   const folderType = 'application/vnd.google-apps.folder';
@@ -205,21 +208,37 @@
     });
   }
   async function readSource(folder) {
-    const images = (await list("'" + quote(folder.id) + "' in parents")).filter(file => /\.(png|jpe?g|webp)$/i.test(file.name));
-    if (!images.length || images.length > 20) throw Error('Choose a Drive folder with 1 to 20 images.');
-    const files = [];
-    let total = 0;
-    for (const image of images) {
-      const response = await fetch(api + '/files/' + encodeURIComponent(image.id) + '?alt=media&supportsAllDrives=true', {
-        headers: {Authorization:'Bearer ' + token}, credentials:'omit',
-      });
-      if (!response.ok) { await responseData(response); }
-      const blob = await response.blob();
-      total += blob.size;
-      if (total > 8 * 1024 * 1024) throw Error('Source images must total at most 8 MiB.');
-      files.push(new File([blob], image.name, {type:blob.type}));
+    const images=[], visited=new Set();
+    async function walk(id){
+      if(visited.has(id))return;visited.add(id);
+      for(const item of await list("'"+quote(id)+"' in parents")){
+        if(item.mimeType===folderType){if(normalizeName(item.name)!=='no bg')await walk(item.id);}
+        else if(/\.(png|jpe?g|webp)$/i.test(item.name)&&!/(?:^| )(?:nobg|no bg)$/.test(normalizeName(item.name.replace(/\.[^.]+$/,'')))){
+          images.push({...item,parent:id});if(images.length>20)throw Error('Choose a source containing at most 20 images.');
+        }
+      }
+    }
+    await walk(folder.id);
+    if(!images.length)throw Error('This source folder contains no supported images.');
+    const files=[];let total=0;
+    for(const image of images){
+      const response=await fetch(api+'/files/'+encodeURIComponent(image.id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+token},credentials:'omit'});
+      if(!response.ok)await responseData(response);
+      const blob=await response.blob();total+=blob.size;
+      if(total>8*1024*1024)throw Error('Source images must total at most 8 MiB.');
+      const file=new File([blob],image.name,{type:blob.type});file.froggerSource={id:image.id,parent:image.parent};files.push(file);
     }
     return files;
+  }
+  const normalizeName=value=>value.toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+  async function readFolder(folder){
+    if(folder.drive)return readSource(folder);
+    const files=[];
+    async function walk(handle){for await(const item of handle.values()){
+      if(item.kind==='directory'){if(normalizeName(item.name)!=='no bg')await walk(item);}
+      else if(/\.(png|jpe?g|webp)$/i.test(item.name)){files.push(await item.getFile());if(files.length>20)throw Error('Choose at most 20 images.');}
+    }}
+    await walk(folder.handle);return files;
   }
   async function ensureFolder(parent, name) {
     const found = await list("'" + quote(parent) + "' in parents and name = '" + quote(name) + "' and mimeType = '" + folderType + "'");
@@ -237,8 +256,15 @@
     result.driveParents ||= {};
     const rootInfo = await request('/files/' + encodeURIComponent(destination.id) + '?fields=id,capabilities(canAddChildren)&supportsAllDrives=true');
     if (!rootInfo.capabilities?.canAddChildren) throw Error('You cannot save images in the selected Drive folder.');
+    const existingFolders=await list("'"+quote(destination.id)+"' in parents and mimeType = '"+folderType+"'");
+    const existingFor=name=>{
+      const matches=existingFolders.filter(folder=>normalizeName(folder.name)===normalizeName(name));
+      if(matches.length>1)throw Error('Multiple matching destination folders exist for '+name+'.');
+      return matches[0];
+    };
+    const ordered=[...result.outputFiles].sort((a,b)=>Number(!!existingFor(b.path.split('/')[0]))-Number(!!existingFor(a.path.split('/')[0])));
     let saved = 0;
-    for (const file of result.outputFiles) {
+    for (const file of ordered) {
       const parts = file.path.split('/');
       if (parts.length !== 2 || parts.some(part => !part || part === '.' || part === '..')) throw Error('Invalid sorted output path.');
       const [color, name] = parts;
@@ -246,7 +272,7 @@
       const receipt = result.driveReceipts[receiptKey] ||= {};
       if (!receipt.saved) {
         const parentKey = destination.id + '/' + color;
-        const parent = result.driveParents[parentKey] ||= await ensureFolder(destination.id, color);
+        const parent = result.driveParents[parentKey] ||= existingFor(color)?.id || await ensureFolder(destination.id, color);
         const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
         const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
           byte => byte.toString(16).padStart(2, '0')).join('');
@@ -268,6 +294,15 @@
           }
           receipt.name = outputName;
           receipt.id = (await request('/files/generateIds?count=1&space=drive&type=files')).ids[0];
+        }
+        if(file.source){
+          const info=await request('/files/'+encodeURIComponent(file.source.id)+'?fields=id,name,parents&supportsAllDrives=true');
+          if(!info.parents?.includes(parent)){
+            const params=new URLSearchParams({addParents:parent,removeParents:(info.parents||[]).join(','),supportsAllDrives:'true',fields:'id,parents'});
+            const moved=await request('/files/'+encodeURIComponent(file.source.id)+'?'+params,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:receipt.name})});
+            if(!moved.parents?.includes(parent))throw Error('Drive move verification failed.');
+          }
+          receipt.id=file.source.id;receipt.saved=true;saved++;progress(saved,result.outputFiles.length);continue;
         }
         // A known ID permits a safe retry if the previous upload succeeded but its response was lost.
         const existing = await fetch(api + '/files/' + encodeURIComponent(receipt.id) + '?fields=id,parents,appProperties&supportsAllDrives=true', {
@@ -325,9 +360,9 @@
                 dialog.close();
                 return;
               }
-              const handle = typeof window.showDirectoryPicker === 'function'
-                ? await window.showDirectoryPicker({mode:'readwrite'}) : null;
-              resolve({device:true, handle, name:handle?.name || 'Choose location in Save to Files after sorting', pendingLocation:!handle});
+              if (typeof window.showDirectoryPicker !== 'function') throw Error('This browser cannot choose a writable device folder in advance. Choose Google Drive here, or use desktop Chrome/Edge for a local destination. No destination has been selected.');
+              const handle = await window.showDirectoryPicker({mode:'readwrite'});
+              resolve({device:true, handle, name:handle.name});
             } else if (label === 'Google Drive') {
               button.disabled = true;
               await authorize();
@@ -351,10 +386,15 @@
         .catch(error => { status.textContent = error.message; });
     });
   }
-  async function saveDevice(result, destination) {
-    for (const file of result.outputFiles) {
+  async function saveDevice(result, destination, progress = () => {}) {
+    const folders=[];
+    for await(const entry of destination.handle.values())if(entry.kind==='directory')folders.push(entry);
+    const existingFor=name=>folders.find(folder=>normalizeName(folder.name)===normalizeName(name));
+    const ordered=[...result.outputFiles].sort((a,b)=>Number(!!existingFor(b.path.split('/')[0]))-Number(!!existingFor(a.path.split('/')[0])));
+    let saved=0;
+    for (const file of ordered) {
       const [folderName, name] = file.path.split('/');
-      const folder = await destination.handle.getDirectoryHandle(folderName, {create:true});
+      const folder = existingFor(folderName) || await destination.handle.getDirectoryHandle(folderName, {create:true});
       const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
       let candidate = name, counter = 2, handle;
       while (true) {
@@ -378,6 +418,7 @@
         try { await stream.write(bytes); await stream.close(); }
         catch(error) { await stream.abort().catch(()=>{}); throw error; }
       }
+      progress(++saved,result.outputFiles.length);
     }
   }
 
@@ -408,7 +449,7 @@
       const bytes = new Uint8Array(await file.arrayBuffer());
       let binary = '';
       for (let i=0;i<bytes.length;i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
-      outputFiles.push({path,data:btoa(binary)});
+      outputFiles.push({path,data:btoa(binary),source:file.froggerSource});
     }
     const result = {jobId:crypto.randomUUID(),status:'completed',outputFiles,unsorted};
     if (archive) {
@@ -436,5 +477,5 @@
     }
     return result;
   }
-  window.GorgonFroggerDrive = {sort, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+  window.GorgonFroggerDrive = {sort, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

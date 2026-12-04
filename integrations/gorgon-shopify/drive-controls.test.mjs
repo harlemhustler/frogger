@@ -74,10 +74,14 @@ const destinationChoice=drive.chooseDestination();
 const destinationDialog=document.body.children.at(-1);
 assert.deepEqual(destinationDialog.children.filter(item=>item.tag==='button').map(item=>item.textContent),['Device','Google Drive','Cancel']);
 await destinationDialog.children[0].handlers.click();
-const deviceResult=await destinationChoice;
-assert.equal(deviceResult.device,true);
-assert.equal(deviceResult.pendingLocation,true);
-assert.notEqual(deviceResult.name,'Device');
+assert.match(destinationDialog.children.at(-1).textContent,/cannot choose a writable device folder in advance/);
+await destinationDialog.children[2].handlers.click();
+assert.equal(await destinationChoice,null,'Unsupported Device must not claim a destination');
+window.showDirectoryPicker=async()=>({name:'Chosen locally',kind:'directory'});
+const nativeDestination=drive.chooseDestination();
+await document.body.children.at(-1).children[0].handlers.click();
+assert.equal((await nativeDestination).name,'Chosen locally');
+delete window.showDirectoryPicker;
 assert.equal(dialog.children.some(item=>item.textContent==='Up'),false);
 console.log('PASS exact Device / Google Drive / Cancel destination options.');
 
@@ -131,5 +135,22 @@ const localResult=await drive.sort([
 assert.deepEqual(Array.from(localResult.outputFiles,f=>f.path),['Navy Blue/Bear Navy_Blue.png','Soft Olive/Bear Soft_Olive.png','Deep Moss Green/Bear Moss_green.png','Unsorted/Other.png']);
 assert.equal(atob(localResult.outputFiles[0].data),'original');
 assert.equal(localResult.unsorted,1);
+fs.mkdirSync(new URL('../../verification/drive-2026-12-03/',import.meta.url),{recursive:true});
 fs.writeFileSync(new URL('../../verification/drive-2026-12-03/local-sort-test.zip',import.meta.url),Buffer.from(localResult.archive,'base64'));
 console.log('PASS local sort phrase matching, underscores, alias, originals, nobg skipping and ZIP generation.');
+
+const customResult=await drive.sort([new File(['data'],'Design Front_View.png'),new File(['other'],'Design Rear.png')],['Front View']);
+assert.equal(customResult.outputFiles[0].path,'Front View/Design Front_View.png');
+assert.equal(customResult.outputFiles[1].path,'Unsorted/Design Rear.png');
+console.log('PASS custom phrases with underscores and unmatched files.');
+
+const deviceEvents=[];
+function outputFolder(name){return {name,kind:'directory',async getFileHandle(filename,options){
+ if(!options?.create){const error=Error('not found');error.name='NotFoundError';throw error;}
+ return {async createWritable(){return {async write(bytes){deviceEvents.push('write:'+name+'/'+filename);assert.ok(bytes.length)},async close(){},async abort(){}}}};
+}};}
+const existingNavy=outputFolder('Navy_Blue');
+const deviceHandle={async *values(){yield existingNavy},async getDirectoryHandle(name){deviceEvents.push('create:'+name);return outputFolder(name)}};
+await drive.saveDevice({outputFiles:[{path:'Baby Blue/First.png',data:btoa('first')},{path:'Navy Blue/Second.png',data:btoa('second')}]},{handle:deviceHandle});
+assert.deepEqual(deviceEvents,['write:Navy_Blue/Second.png','create:Baby Blue','write:Baby Blue/First.png']);
+console.log('PASS native Device existing-folder-first ordering and missing folder creation.');
