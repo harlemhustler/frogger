@@ -7,7 +7,7 @@ const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const fs=require('fs'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..');
 const dir=root+'/integrations/gorgon-shopify/';
-const captures=root+'/verification/drive-2026-12-04';fs.mkdirSync(captures,{recursive:true});
+const captures=root+'/verification/folder-previews-20261230';fs.mkdirSync(captures,{recursive:true});
 let markup=fs.readFileSync(dir+'gorgon-frogger-demo.liquid','utf8');
 markup=markup.replace(/{% for step in \(1\.\.4\) %}[\s\S]*?{% endfor %}/,Array.from({length:4},(_,i)=>`<button data-frogger-step="${i}">${i+1}. Operation</button>`).join(''));
 (async()=>{
@@ -110,12 +110,10 @@ markup=markup.replace(/{% for step in \(1\.\.4\) %}[\s\S]*?{% endfor %}/,Array.f
   assert.equal(result.folders.filter(f=>f.name==='Navy Blue').length,0,'Reuse existing Navy_Blue, not a duplicate');
   assert.deepEqual(errors,[]);
   console.log('PASS '+width+'px: destination-first source selection once, Color checkboxes/add, Custom multiline, locked chained source, real destinations, existing folders first, moves and Custom chain');
-  // Device fallback must refuse to claim a destination when no native handle is available.
+  // iPad/browser export must be a pending Files export, never a claimed writable handle.
   await page.evaluate(()=>{window.showDirectoryPicker=undefined;window.deviceChoice=window.GorgonFroggerDrive.chooseDestination();});
   await page.getByRole('button',{name:'Device',exact:true}).click();
-  assert.match(await page.getByRole('dialog').innerText(),/cannot choose a writable device folder in advance/);
-  await page.getByRole('button',{name:'Cancel',exact:true}).click();
-  assert.equal(await page.evaluate(()=>window.deviceChoice),null);
+  const exportChoice=await page.evaluate(()=>window.deviceChoice);assert.equal(exportChoice.export,true);assert.equal(exportChoice.handle,undefined);assert.match(exportChoice.path,/after Sort/);
   await page.close();
  }
  await browser.close();

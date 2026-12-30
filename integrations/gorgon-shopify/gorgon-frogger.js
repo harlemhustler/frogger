@@ -15,8 +15,13 @@
       return [...new Map(names.map(name=>[normalize(name),name])).values()];
     };
     const valid=step=>{const names=criteria(step);return names.length>0&&names.every(validName)&&new Set(names.map(normalize)).size===names.length;};
-    const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&(folder.handle||folder.native&&folder.id));
+    const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&(folder.export||folder.handle||folder.native&&folder.id));
     const ready=()=>!!steps[0].source&&!steps[0].source.loading&&steps[0].source.files?.length&&steps.every(step=>step.operation==='sort'&&valid(step)&&realDestination(step.destination));
+    const release=folder=>{for(const entry of folder?.entries||[])if(entry.previewUrl)URL.revokeObjectURL(entry.previewUrl);};
+    const entriesFor=files=>files.map(file=>({name:file.froggerRelativePath||file.webkitRelativePath||file.name,directory:false,previewUrl:URL.createObjectURL(file)}));
+    const outputFiles=result=>result.outputFiles.map(item=>{const name=item.path.split('/').at(-1),file=new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.webp$/i.test(name)?'image/webp':/\.jpe?g$/i.test(name)?'image/jpeg':'image/png'});file.froggerRelativePath=item.path;return file;});
+    window.addEventListener('pagehide',event=>{if(!event.persisted)for(const step of steps){release(step.source);release(step.destination);}});
+    window.addEventListener('frogger-drive-account-changed',()=>{sourceRevision++;for(const step of steps)for(const key of ['source','destination'])if(step[key]?.drive){release(step[key]);step[key]=null;}message='Drive account changed. Choose folders for this account.';render();});
     function render() {
       const step=steps[active];
       for(const panel of panels){
@@ -61,17 +66,17 @@
         for(const input of panel.querySelectorAll('[data-frogger-custom-keywords],[data-frogger-add-keyword],[data-frogger-enable-color],[data-frogger-enable-custom],[data-frogger-new-color],[data-frogger-add-color],[data-frogger-operation]'))input.disabled=running;
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:null;
         const entries=folder?.entries||[];step.slide=Math.min(step.slide,Math.max(0,entries.length-1));
-        find(panel,'[data-frogger-folder-title]').textContent=folder?.name||'Folder contents';
+        const title=find(panel,'[data-frogger-folder-title]');title.textContent=folder?.name||'Folder contents';if(folder?.path){const path=document.createElement('small');path.textContent=folder.path;title.append(path);title.title=folder.path;}else title.title='';
         find(panel,'[data-frogger-folder-status]').textContent=message|| (source?.loading?'Loading source images…':!source?'Choose a source folder.':!step.destination?'Choose a destination folder.':!valid(step)?'Choose your sort criteria.':'Ready.');
-        find(panel,'[data-frogger-slide]').textContent=entries[step.slide]?.name||'';
+        const slide=find(panel,'[data-frogger-slide]'),entry=entries[step.slide];slide.replaceChildren();if(entry){if(entry.previewUrl){const image=document.createElement('img');image.src=entry.previewUrl;image.alt=entry.name;image.onerror=()=>{image.hidden=true;};slide.append(image);}const caption=document.createElement('span');caption.textContent=entry.name;slide.append(caption);}
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
         find(panel,'[data-frogger-slide-by="-1"]').disabled=step.slide===0;find(panel,'[data-frogger-slide-by="1"]').disabled=step.slide+1>=entries.length;
-        find(panel,'[data-frogger-download]').hidden=true;
+        const save=find(panel,'[data-frogger-download]');save.hidden=!step.destination?.exportFile;save.disabled=running;save.textContent='Choose Save Location';
         const help=panel.querySelector('.frogger-run-controls > small');if(help)help.textContent='Existing matching folders first, then missing folders. Up to 20 images / 8 MiB per operation.';
       }
     }
     function setFolder(index,key,folder,files=[]){
-      steps[index][key]={...folder,files,entries:files.map(file=>({name:file.name,directory:false}))};
+      release(steps[index][key]);steps[index][key]={...folder,files,entries:entriesFor(files)};
       steps[index].preview=key;steps[index].slide=0;message='';render();
     }
     async function loadSource(index,folder){
@@ -87,11 +92,12 @@
       const field=find(panel,'[data-frogger-criteria]');
       field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-color>Color</label><details data-frogger-sort-color><summary>Choose colors</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details></section><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-custom>Custom</label><details data-frogger-sort-custom><summary>Choose keywords</summary><form class="frogger-keyword-entry"><input data-frogger-custom-keywords aria-label="Custom keyword" placeholder="Enter a keyword or phrase" maxlength="80"><button type="submit" data-frogger-add-keyword>Add</button></form><ul data-frogger-keyword-list aria-label="Added keywords"></ul><small>Added keywords appear below. Enable Custom to include them in sorting.</small></details></section></div><p data-frogger-criteria-status role="status"></p>';
       const run=find(panel,'[data-frogger-run]'), chain=find(panel,'[data-frogger-chain]');
-      const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain);
+      const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain,find(panel,'[data-frogger-download]'));
       const picker=find(panel,'[data-frogger-picker]');let pending=null;
       picker.addEventListener('change',()=>{
         if(pending===null)return;const files=[...picker.files].filter(file=>/\.(png|jpe?g|webp)$/i.test(file.name));
-        if(files.length){sourceRevision++;setFolder(pending,'source',{name:files[0].webkitRelativePath?.split('/')[0]||'Device images',device:true},files);}
+        if(files.length>20||files.reduce((n,f)=>n+f.size,0)>8*1024*1024){message='Choose up to 20 images totaling at most 8 MiB.';pending=null;render();return;}
+        if(files.length){const name=files[0].webkitRelativePath?.split('/')[0]||'Device images';sourceRevision++;setFolder(pending,'source',{name,path:'Device / '+name,device:true},files);}
         pending=null;
       });
       for(const category of ['color','custom'])find(panel,'[data-frogger-sort-'+category+'] summary').addEventListener('click',event=>{
@@ -120,6 +126,7 @@
         }else if(button.hasAttribute('data-frogger-step'))active=Number(button.dataset.froggerStep);
         else if(button.hasAttribute('data-frogger-chain')){steps.push(newStep());active=steps.length-1;}
         else if(button.hasAttribute('data-frogger-view'))step.preview=button.dataset.froggerView;
+        else if(button.hasAttribute('data-frogger-download')){try{const result=await window.GorgonFroggerDrive.exportDevice(step.destination);message=result.method==='share'?'Save/share sheet opened. Sorted results remain available here.':'ZIP download started. Open it in Files to extract the sorted folders.';}catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}}
         else if(button.hasAttribute('data-frogger-slide-by'))step.slide+=Number(button.dataset.froggerSlideBy);
         else if(button.hasAttribute('data-frogger-folder')){
           const key=button.dataset.froggerFolder;
@@ -143,14 +150,14 @@
               const files=i===0?source.files:await window.GorgonFroggerDrive.readFolder(source);
               if(!files.length||files.length>20||files.reduce((sum,file)=>sum+file.size,0)>8*1024*1024)throw Error('Choose 1 to 20 images totaling at most 8 MiB.');
               message='Operation '+(i+1)+' / '+steps.length+': sorting…';render();
-              const result=await window.GorgonFroggerDrive.sort(files,criteria(current));
+              const result=await window.GorgonFroggerDrive.sort(files,criteria(current),!!current.destination.export);
               const progress=(done,total)=>{message='Operation '+(i+1)+' / '+steps.length+': saved '+done+' / '+total;render();};
               if(current.destination.drive)await window.GorgonFroggerDrive.save(result,current.destination,progress);
               else await window.GorgonFroggerDrive.saveDevice(result,current.destination,progress);
-              current.destination.files=files;current.destination.entries=result.outputFiles.map(file=>({name:file.path,directory:false}));
+              release(current.destination);current.destination.files=outputFiles(result);current.destination.entries=entriesFor(current.destination.files);
               current.preview='destination';
             }
-            message='Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            message=steps.some(step=>step.destination.export)?'Sorted '+steps.length+' operation'+(steps.length===1?'':'s')+'. Choose Save Location to save the ZIP in Files.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
           }catch(error){message=error.message;}finally{running=false;}
         }
         render();
