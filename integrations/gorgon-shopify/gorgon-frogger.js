@@ -71,7 +71,7 @@
         const slide=find(panel,'[data-frogger-slide]'),entry=entries[step.slide];slide.replaceChildren();if(entry){if(entry.previewUrl){const image=document.createElement('img');image.src=entry.previewUrl;image.alt=entry.name;image.onerror=()=>{image.hidden=true;};slide.append(image);}const caption=document.createElement('span');caption.textContent=entry.name;slide.append(caption);}
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
         find(panel,'[data-frogger-slide-by="-1"]').disabled=step.slide===0;find(panel,'[data-frogger-slide-by="1"]').disabled=step.slide+1>=entries.length;
-        const save=find(panel,'[data-frogger-download]');save.hidden=!step.destination?.exportFile;save.disabled=running;save.textContent='Choose Save Location';
+        const save=find(panel,'[data-frogger-download]');save.hidden=!step.destination?.exportFile;save.disabled=running;save.textContent='Location';
         const help=panel.querySelector('.frogger-run-controls > small');if(help)help.textContent='Existing matching folders first, then missing folders. Up to 20 images / 8 MiB per operation.';
       }
     }
@@ -157,7 +157,7 @@
               release(current.destination);current.destination.files=outputFiles(result);current.destination.entries=entriesFor(current.destination.files);
               current.preview='destination';
             }
-            message=steps.some(step=>step.destination.export)?'Sorted '+steps.length+' operation'+(steps.length===1?'':'s')+'. Choose Save Location to save the ZIP in Files.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            message=steps.some(step=>step.destination.export)?'Sorted '+steps.length+' operation'+(steps.length===1?'':'s')+'. Location to save the ZIP in Files.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
           }catch(error){message=error.message;}finally{running=false;}
         }
         render();
