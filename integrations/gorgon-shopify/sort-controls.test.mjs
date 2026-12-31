@@ -112,8 +112,8 @@ markup=markup.replace(/{% for step in \(1\.\.4\) %}[\s\S]*?{% endfor %}/,Array.f
   console.log('PASS '+width+'px: destination-first source selection once, Color checkboxes/add, Custom multiline, locked chained source, real destinations, existing folders first, moves and Custom chain');
   // iPad/browser export must be a pending Files export, never a claimed writable handle.
   await page.evaluate(()=>{window.showDirectoryPicker=undefined;window.deviceChoice=window.GorgonFroggerDrive.chooseDestination();});
-  await page.getByRole('button',{name:'Device',exact:true}).click();
-  const exportChoice=await page.evaluate(()=>window.deviceChoice);assert.equal(exportChoice.export,true);assert.equal(exportChoice.handle,undefined);assert.match(exportChoice.path,/after Sort/);
+  await page.getByRole('button',{name:'Device',exact:true}).click();await page.getByRole('button',{name:'Confirm Device',exact:true}).click();
+  const exportChoice=await page.evaluate(()=>window.deviceChoice);assert.equal(exportChoice.export,true);assert.equal(exportChoice.handle,undefined);assert.match(exportChoice.path,/during execution/);
   await page.close();
  }
  await browser.close();

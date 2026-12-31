@@ -13,7 +13,7 @@
     let active=0, running=false, message='', sourceRevision=0;
     const find=(panel, selector)=>panel.querySelector(selector);
     const sourceFor=index=>index ? (steps[index].inputBranch==='originals'?steps[index-1].originals:steps[index-1].destination) : steps[0].source;
-    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;}}}
+    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
     const colorsFor=step=>step.colors.filter(color=>step.selected.has(color));
     const criteria=step=>{
       const names=[...(step.colorEnabled?step.colors.filter(color=>step.selected.has(color)):[]),...(step.customEnabled?step.custom:[])];
@@ -80,7 +80,7 @@
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:step.preview==='originals'?step.originals:null;
         const entries=folder?.entries||[];step.slide=Math.min(step.slide,Math.max(0,entries.length-1));
         const title=find(panel,'[data-frogger-folder-title]');title.textContent=folder?.name||'Folder contents';if(folder?.path){const path=document.createElement('small');path.textContent=folder.path;title.append(path);title.title=folder.path;}else title.title='';
-        find(panel,'[data-frogger-folder-status]').textContent=message|| (source?.loading?'Loading source images…':!source?'Choose a source folder.':!step.destination?'Choose a destination folder.':!valid(step)?'Choose your sort criteria.':step.destination.export&&!step.destination.exportFile?'Run Sort, then Choose Destination → Device → Save to Files to choose the output folder.':'Ready.');
+        find(panel,'[data-frogger-folder-status]').textContent=message|| (source?.loading?'Loading source images…':!source?'Choose a source folder.':!step.destination?'Choose a destination folder.':!valid(step)?'Choose your sort criteria.':step.destination.export&&!step.destination.exportFile?'Run the operation. The chain will pause to choose and confirm each device save location.':'Ready.');
         if(step.operation!=='sort')find(panel,'[data-frogger-folder-status]').textContent=find(panel,'[data-frogger-folder-status]').textContent.replaceAll('Run Sort','Run '+labels[step.operation]);
         const slide=find(panel,'[data-frogger-slide]'),entry=entries[step.slide];slide.replaceChildren();if(entry){if(entry.previewUrl){const image=document.createElement('img');image.src=entry.previewUrl;image.alt=entry.name;image.onerror=()=>{image.hidden=true;};slide.append(image);}const caption=document.createElement('span');caption.textContent=entry.name;slide.append(caption);}
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
@@ -175,7 +175,6 @@
                 const a=current.destination,b=current.originals;
                 if(a.drive&&b.drive&&a.id===b.id||a.native&&b.native&&a.id===b.id||a.handle&&b.handle&&await a.handle.isSameEntry(b.handle))throw Error('Choose different Originals and Duplicates folders.');
                 if(source.drive&&!b.drive)throw Error('To move Drive originals, choose a Drive Originals destination. Duplicates may go to Drive or Device.');
-                if(source.drive&&a.export)throw Error('Save duplicates to a writable Drive folder before moving originals. iPad ZIP sharing cannot verify that a backup was saved.');
               }
               message='Operation '+(i+1)+' / '+steps.length+': '+labels[current.operation]+'…';render();
               if(!current.result){
@@ -188,13 +187,14 @@
                 const progress=(done,total)=>{message='Operation '+(i+1)+' / '+steps.length+': '+label+' saved '+done+' / '+total;render();};
                 if(destination.drive)await window.GorgonFroggerDrive.save(result,destination,progress);else await window.GorgonFroggerDrive.saveDevice(result,destination,progress);
                 release(destination);destination.files=outputFiles(result,destination);destination.entries=entriesFor(destination.files);
+                if(destination.export){current.preview=destination===current.originals?'originals':'destination';message='Waiting for device destination confirmation.';render();await window.GorgonFroggerDrive.confirmDeviceSave(destination,'Operation '+(i+1)+' — '+label);}
               };
               // Copy every matching file successfully before any original is moved.
               await saveOutput(current.result,current.destination,current.operation==='duplicate_move'?'Duplicates':'Output');
               if(current.originalsResult)await saveOutput(current.originalsResult,current.originals,'Originals');
               current.completed=true;current.preview='destination';
             }
-            message=steps.some(step=>step.destination.export||step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Choose Destination → Device → Save to Files to choose a folder.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            message=steps.some(step=>step.destination.export||step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
           }catch(error){message=error.message;}finally{running=false;}
         }
         render();

@@ -366,7 +366,7 @@
       dialog.className = 'frogger-browser frogger-provider';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
-      let googleButton;
+      let googleButton,deviceConfirm;
       for (const label of ['Device', 'Google Drive', 'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -388,7 +388,12 @@
                 dialog.close();
                 return;
               }
-              if (typeof window.showDirectoryPicker !== 'function') {if(existing?.exportFile){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}resolve({device:true,export:true,name:'Files',path:'Device / choose location in Files after Sort'});dialog.close();return;}
+              if (typeof window.showDirectoryPicker !== 'function') {
+                if(existing?.exportFile){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}
+                status.textContent='Device destination: you will choose and confirm the save location during execution. The chain pauses for each device output before continuing.';
+                if(!deviceConfirm){const confirm=deviceConfirm=document.createElement('button');confirm.type='button';confirm.setAttribute('data-frogger-confirm-device','');confirm.textContent='Confirm Device';confirm.addEventListener('click',()=>{resolve({device:true,export:true,name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();});dialog.append(confirm);}
+                return;
+              }
               const handle = await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
               resolve({device:true, handle, name:handle.name,path:'Device / '+handle.name});
             } else if (label === 'Google Drive') {
@@ -411,7 +416,7 @@
       document.body.append(dialog);
       dialog.showModal();
       prepare().then(() => { if (dialog.open) googleButton.disabled = false; })
-        .catch(error => { status.textContent = error.message; });
+        .catch(error => { if(!deviceConfirm)status.textContent = error.message; });
     });
   }
   async function exportDevice(destination){
@@ -420,8 +425,23 @@
     if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Frogger files'});return {method:'share'};}
     const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
   }
+  function confirmDeviceSave(destination,label){
+    if(destination.exportConfirmed)return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Confirm device destination');
+      const title=document.createElement('h2');title.textContent=label;
+      const note=document.createElement('p');note.textContent='Choose the destination in Save to Files, finish saving, then confirm below to continue the chain.';
+      const status=document.createElement('p');status.setAttribute('role','status');
+      const choose=document.createElement('button'),confirm=document.createElement('button'),cancel=document.createElement('button');
+      choose.type=confirm.type=cancel.type='button';choose.textContent='Choose location';confirm.textContent='Saved — Continue';cancel.textContent='Cancel chain';confirm.disabled=true;let settled=false;
+      choose.addEventListener('click',async()=>{choose.disabled=true;confirm.disabled=true;try{const result=await exportDevice(destination);status.textContent=result.method==='share'?'Confirm only after saving the file to your chosen folder.':'Download requested. Confirm only after saving the file to your chosen folder.';confirm.disabled=false;}catch(error){status.textContent=error.name==='AbortError'?'Save cancelled. Choose a location to try again.':error.message;}finally{choose.disabled=false;}});
+      confirm.addEventListener('click',()=>{destination.exportConfirmed=true;settled=true;resolve();dialog.close();});
+      cancel.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{dialog.remove();if(!settled){const error=Error('Chain paused. Device results remain available. Run again to resume saving.');error.name='AbortError';reject(error);}});
+      dialog.append(title,note,choose,confirm,cancel,status);document.body.append(dialog);dialog.showModal();
+    });
+  }
   async function saveDevice(result, destination, progress = () => {}) {
-    if(destination.export){if(!result.archive)throw Error('Sorted ZIP is unavailable. Run Sort again.');const bytes=Uint8Array.from(atob(result.archive),c=>c.charCodeAt(0));destination.exportFile=new File([bytes],'Frogger-'+(result.kind||'sorted-images')+'.zip',{type:'application/zip'});return {pendingExport:true};}
+    if(destination.export){if(!result.archive)throw Error('Sorted ZIP is unavailable. Run Sort again.');const bytes=Uint8Array.from(atob(result.archive),c=>c.charCodeAt(0));if(destination.exportJobId!==result.jobId){destination.exportConfirmed=false;destination.exportJobId=result.jobId;}destination.exportFile=new File([bytes],'Frogger-'+(result.kind||'sorted-images')+'.zip',{type:'application/zip'});return {pendingExport:true};}
 
     if(destination.native){
       const response=await window.FroggerNative.writeFiles({directoryId:destination.id,files:result.outputFiles.map(({path,data})=>({path,data}))});
@@ -582,5 +602,5 @@
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'variants',outputFiles},archive);
   }
 
-  window.GorgonFroggerDrive = {sort, duplicate, variants, palette, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+  window.GorgonFroggerDrive = {sort, duplicate, variants, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();
