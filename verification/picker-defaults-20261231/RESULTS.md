@@ -1,0 +1,9 @@
+# Picker controls and unified Duplicate — 2026-12-31
+
+Passed complete npm test after final code changes. Existing provider/auth/retry, native-folder Sort, phrase/custom Sort, chained Sort, pagination/path/real-PNG previews, Variants pixels/alpha, duplicate source-identity preservation and per-output Device confirmations remain passing. Updated old Duplicate/Move fixtures to use Duplicate + Move originals and named Duplicates output.
+
+New picker-defaults suite at390/820/1440 verifies one Duplicate entry, Move originals off, both Current defaults, immediately runnable default copy, exact-byte copies directly beside original Drive files (including nested original parents), no original moves by default, optional keyword filtering/movement and copies before moves, unmatched originals untouched, chosen destinations receive direct files, New Folder real POST/navigation, duplicate-name protection, Up, Refresh, server sort order, read-only/loading New Folder disabling, shortened labels and horizontal containment. Six screenshots show synthetic defaults and picker layouts. Device-chain390/820 confirms split outputs and cancellation/resume still work. No customer data copied/moved or folders created by tests.
+
+Published only assets/gorgon-frogger.js and snippets/gorgon-frogger-demo.liquid on Shopify MAIN148089274452 Gorgon/shopify-theme. Canonical owning-source/host parity and guarded baseline509e542 passed; exact live file readbacks verified. No Worker/GCloud/IAM/credentials changes.
+
+Drive new-folder UI requires existing canAddChildren capability; no new OAuth scopes. Native bridge unchanged. iPad Chrome Current device output still selects its actual folder during runtime save confirmation; no arbitrary upfront filepath is exposed. Physical iPad acceptance of this specific release remains owner testing. Background Remover remains inactive.

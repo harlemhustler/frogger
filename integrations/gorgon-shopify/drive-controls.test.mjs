@@ -92,7 +92,7 @@ const browsing = drive.chooseFolder();
 await new Promise(resolve=>setImmediate(resolve));
 const browser = document.body.children.at(-1);
 const nav = browser.children[1];
-assert.deepEqual(nav.children.filter(item=>item.tag==='button').map(item=>item.textContent), ['My Drive','Browse all','Recents','Shared with me','Starred','Switch account']);
+assert.deepEqual(nav.children.filter(item=>item.tag==='button').map(item=>item.textContent), ['My Drive','Browse all','Recents','Shared with me','Starred','Switch account','Up','Refresh','New Folder']);
 await nav.children[1].handlers.click();
 assert.equal(browser.children[6].children[0].disabled,true,'Collection is not itself a destination');
 let params = new URL(calls.at(-1).url).searchParams;
