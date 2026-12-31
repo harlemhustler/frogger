@@ -8,7 +8,7 @@
   const parse = value => value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
   for (const scene of document.querySelectorAll('[data-scene="frogger"]')) {
     const panels = [...scene.querySelectorAll('.gorgon-frogger')];
-    const newStep = () => ({operation:'sort', moveOriginals:false, colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSelectedColors), custom:[], swatches:{}, source:null, destination:null, originals:null, inputBranch:'', result:null, originalsResult:null, completed:false, preview:null, slide:0});
+    const newStep = () => ({operation:'sort',  colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSelectedColors), custom:[], swatches:{}, source:null, destination:null, originals:null, inputBranch:'', result:null, originalsResult:null, completed:false, preview:null, slide:0});
     const steps = [newStep()];
     let active=0, running=false, message='', sourceRevision=0;
     const find=(panel, selector)=>panel.querySelector(selector);
@@ -19,7 +19,7 @@
       const names=[...(step.colorEnabled?step.colors.filter(color=>step.selected.has(color)):[]),...(step.customEnabled?step.custom:[])];
       return [...new Map(names.map(name=>[normalize(name),name])).values()];
     };
-    const valid=step=>{if(step.operation==='duplicate')return step.custom.every(validKeyword);const names=step.operation==='variants'?colorsFor(step):criteria(step);return names.length>0&&names.every(validName)&&new Set(names.map(normalize)).size===names.length;};
+    const valid=step=>{const names=step.operation==='variants'?colorsFor(step):criteria(step);return names.length>0&&names.every(step.operation==='duplicate'?validKeyword:validName)&&new Set(names.map(normalize)).size===names.length;};
     const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&(folder.export||folder.handle||folder.native&&folder.id));
     function runBlocker(){
       const source=steps[0].source;
@@ -30,7 +30,7 @@
       for(let i=0;i<steps.length;i++){
         const step=steps[i],prefix='Operation '+(i+1)+': ';
         if(!labels[step.operation])return prefix+'choose an available operation.';
-        if(!valid(step))return prefix+(step.operation==='duplicate'?'add at least one matching keyword.':'select at least one color or enabled keyword.');
+        if(!valid(step))return prefix+'select at least one color or enabled keyword.';
         if(!realDestination(step.destination))return prefix+'choose a destination (Drive or Device).';
         if(step.operation==='duplicate'&&!realDestination(step.originals))return prefix+'choose the Originals destination.';
         if(i&&steps[i-1].operation==='duplicate'&&!['originals','duplicates'].includes(step.inputBranch))return prefix+'choose Originals or Duplicates as the chain source.';
@@ -43,24 +43,23 @@
     const outputFiles=(result,destination)=>result.outputFiles.map(item=>{const name=result.driveReceipts?.[destination?.id+'/'+item.path]?.name||item.path.split('/').at(-1),file=new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.webp$/i.test(name)?'image/webp':/\.jpe?g$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream'});file.froggerRelativePath=item.path;const receipt=result.driveReceipts?.[destination?.id+'/'+item.path];if(receipt?.saved&&receipt.parent)file.froggerSource={id:receipt.id,parent:receipt.parent};else if(item.source)file.froggerSource={...item.source};return file;});
     window.addEventListener('pagehide',event=>{if(!event.persisted)for(const step of steps){release(step.source);release(step.destination);}});
     window.addEventListener('frogger-drive-account-changed',()=>{sourceRevision++;for(const step of steps)for(const key of ['source','destination','originals'])if(step[key]?.drive){release(step[key]);step[key]=null;}message='Drive account changed. Choose folders for this account.';render();});
-    function currentLocation(source,previous){
-      if(previous?.current&&previous.baseSource===source)return previous;
-      const location={current:true,baseSource:source,name:'Current',path:source?.path||'Originals location',files:[],entries:[]};
+    function currentLocation(source,previous,label='Current'){
+      if(previous?.current&&previous.baseSource===source){previous.name=label;return previous;}
+      const location={current:true,baseSource:source,name:label,path:source?.path||'Originals location',files:[],entries:[]};
       if(source?.drive)Object.assign(location,{drive:true,id:source.id});
       else if(source?.native)Object.assign(location,{device:true,native:true,id:source.id});
       else if(source?.handle)Object.assign(location,{device:true,handle:source.handle});
       else Object.assign(location,{device:true,export:true});
       return location;
     }
-    function syncDefaults(){for(let i=0;i<steps.length;i++){const step=steps[i];if(step.operation!=='duplicate')continue;const source=sourceFor(i);if(!step.destination||step.destination.current)step.destination=currentLocation(source,step.destination);if(!step.originals||step.originals.current||!step.moveOriginals)step.originals=currentLocation(source,step.originals);}}
+    function syncDefaults(){for(let i=0;i<steps.length;i++){const step=steps[i];if(step.operation!=='duplicate')continue;const source=sourceFor(i);if(!step.destination||step.destination.current)step.destination=currentLocation(source,step.destination,'Source');if(!step.originals||step.originals.current)step.originals=currentLocation(source,step.originals);}}
     function render() {
       syncDefaults();const step=steps[active];
       for(const panel of panels){
         find(panel,'[data-frogger-operation]').value=step.operation;
         find(panel,'[data-frogger-criteria]').hidden=false;
-        const move=find(panel,'[data-frogger-move-originals]');move.closest('label').hidden=step.operation!=='duplicate';move.checked=step.moveOriginals;move.disabled=running;
-        find(panel,'[data-frogger-criteria] legend').textContent=step.operation==='variants'?'Variant colors':step.operation==='duplicate'?'Match keywords (optional)':'Sort By';
-        find(panel,'[data-frogger-sort-color]').closest('section').hidden=step.operation==='duplicate';
+        find(panel,'[data-frogger-criteria] legend').textContent=step.operation==='variants'?'Variant colors':step.operation==='duplicate'?'Duplicate By':'Sort By';
+        find(panel,'[data-frogger-sort-color]').closest('section').hidden=false;
         find(panel,'[data-frogger-sort-custom]').closest('section').hidden=step.operation==='variants';
         const branch=find(panel,'[data-frogger-input-branch]');branch.hidden=!active||steps[active-1].operation!=='duplicate';branch.value=step.inputBranch;branch.disabled=running;
         find(panel,'[data-frogger-folder=originals]').closest('.frogger-folder').hidden=step.operation!=='duplicate';
@@ -78,21 +77,21 @@
         find(panel,'[data-frogger-sort-custom]').open=step.customOpen;
         find(panel,'[data-frogger-enable-color]').checked=step.colorEnabled;
         find(panel,'[data-frogger-enable-custom]').checked=step.customEnabled;
-        find(panel,'[data-frogger-enable-custom]').hidden=step.operation==='duplicate';
+        find(panel,'[data-frogger-enable-custom]').hidden=false;
         find(panel,'[data-frogger-enable-color]').hidden=step.operation==='variants';
-        const keywordHelp=find(panel,'[data-frogger-sort-custom] small');if(keywordHelp)keywordHelp.textContent=step.operation==='duplicate'?'Any keyword matches; leave empty to duplicate all files. Enable Move originals to relocate originals afterward.':'Added keywords appear below. Enable Custom to include them in sorting.';
+        const keywordHelp=find(panel,'[data-frogger-sort-custom] small');if(keywordHelp)keywordHelp.textContent=step.operation==='duplicate'?'Enable Custom to include these keywords. Files matching any selected color or enabled keyword are duplicated.':'Added keywords appear below. Enable Custom to include them in sorting.';
         const keywords=find(panel,'[data-frogger-keyword-list]');
         keywords.replaceChildren(...step.custom.map((keyword,index)=>{
           const item=document.createElement('li'),text=document.createElement('span'),remove=document.createElement('button');
           text.textContent=keyword;remove.type='button';remove.textContent='×';remove.dataset.froggerRemoveKeyword=index;remove.setAttribute('aria-label','Remove '+keyword);remove.disabled=running;item.append(text,remove);return item;
         }));
         const countColor=step.colorEnabled?step.colors.filter(color=>step.selected.has(color)).length:0,countCustom=step.customEnabled?step.custom.length:0;
-        find(panel,'[data-frogger-criteria-status]').textContent=step.operation==='variants'?'Flat-color PNG variants preserve transparency. Opaque photos become solid color. '+colorsFor(step).length+' colors selected.':step.operation==='duplicate'?(step.moveOriginals?'Copies save first; originals move only to the selected Originals Destination.':'Originals stay at Current. Copies default to the originals location.')+' Leave keywords empty for all files.':valid(step)?countColor+' colors · '+countCustom+' keywords active.':'Enable Color or Custom and add at least one criterion.';
+        find(panel,'[data-frogger-criteria-status]').textContent=step.operation==='variants'?'Flat-color PNG variants preserve transparency. Opaque photos become solid color. '+colorsFor(step).length+' colors selected.':valid(step)?countColor+' colors · '+countCustom+' keywords active.':'Enable Color or Custom and add at least one criterion.';
         const source=sourceFor(active);
         for(const key of ['source','destination','originals']){
           const folder=key==='source'?source:step[key];
           const button=find(panel,'[data-frogger-folder="'+key+'"]');
-          button.disabled=running||(key==='source'&&active>0)||(key==='originals'&&!step.moveOriginals);
+          button.disabled=running||(key==='source'&&active>0);
           button.hidden=key==='originals'&&step.operation!=='duplicate';
           button.textContent=key==='source'&&active>0?'Source: '+(folder?.name||'Previous destination')+(steps[active-1].operation==='duplicate'?' ('+(step.inputBranch||'choose branch')+')':' (previous destination)'):(key==='source'?'Choose source':key==='originals'?'Originals Destination':step.operation==='duplicate'?'Duplicates Destination':'Destination');
           const view=find(panel,'[data-frogger-view="'+key+'"]');
@@ -113,9 +112,9 @@
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
         find(panel,'[data-frogger-slide-by="-1"]').disabled=step.slide===0;find(panel,'[data-frogger-slide-by="1"]').disabled=step.slide+1>=entries.length;
         const save=find(panel,'[data-frogger-download]');save.hidden=!(step.preview==='originals'?step.originals:step.destination)?.exportFile;save.disabled=running;save.textContent='Location';
-        const warning=find(panel,'[data-frogger-device-warning]');warning.hidden=!(step.destination?.export||step.moveOriginals&&!step.originals?.current&&step.originals?.export);warning.textContent='Device selected. After each operation runs, choose and confirm the destination for each Device output before the chain continues.';
+        const warning=find(panel,'[data-frogger-device-warning]');warning.hidden=!(step.destination?.export||!step.originals?.current&&step.originals?.export);warning.textContent='Device selected. After each operation runs, choose and confirm the destination for each Device output before the chain continues.';
         if(!running&&runBlocker())find(panel,'[data-frogger-folder-status]').textContent=runBlocker();
-        const help=panel.querySelector('.frogger-run-controls > small');if(help)help.textContent=step.operation==='variants'?'Up to 20 input images / 8 MiB, 32 colors, 320 output variants / 32 MiB.':step.operation==='duplicate'?'Copies default to the originals location. Originals stay at Current unless Move originals is enabled. Device saves confirm their location during execution.':'Up to 20 input files / 8 MiB. Chain uses only the previous output, up to 320 files / 32 MiB.';
+        const help=panel.querySelector('.frogger-run-controls > small');if(help)help.textContent=step.operation==='variants'?'Up to 20 input images / 8 MiB, 32 colors, 320 output variants / 32 MiB.':step.operation==='duplicate'?'Duplicates default to Source. Originals stay at Current; select another Originals Destination to move them after copies save.':'Up to 20 input files / 8 MiB. Chain uses only the previous output, up to 320 files / 32 MiB.';
       }
     }
     function setFolder(index,key,folder,files=[]){
@@ -135,7 +134,6 @@
       const select=find(panel,'[data-frogger-operation]');for(const [value,label] of Object.entries(labels)){let option=[...select.options].find(o=>o.value===value);if(!option){option=document.createElement('option');option.value=value;select.add(option,select.options[2]||null);}option.textContent=label;option.disabled=false;}for(const option of [...select.options])if(option.value==='duplicate_move'||option.disabled&&option.textContent==='Duplicate')option.remove();for(const value of Object.keys(labels).reverse()){const option=[...select.options].find(o=>o.value===value);select.insertBefore(option,select.options[1]||null);}
       const original=document.createElement('div');original.className='frogger-folder';original.innerHTML='<button type="button" data-frogger-folder="originals">Originals destination</button><button type="button" data-frogger-view="originals" hidden></button>';find(panel,'[data-frogger-folder=destination]').closest('.frogger-folder').after(original);
       const branch=document.createElement('select');branch.dataset.froggerInputBranch='';branch.setAttribute('aria-label','Chain source output');branch.innerHTML='<option value="">Choose previous output</option><option value="originals">Originals</option><option value="duplicates">Duplicates</option>';find(panel,'[data-frogger-folder=source]').after(branch);
-      const moveLabel=document.createElement('label');moveLabel.className='frogger-category';moveLabel.innerHTML='<input type="checkbox" data-frogger-move-originals>Move originals';find(panel,'[data-frogger-folder=originals]').closest('.frogger-folder').before(moveLabel);
       const field=find(panel,'[data-frogger-criteria]');
       field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-color>Color</label><details data-frogger-sort-color><summary>Choose colors</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details></section><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-custom>Custom</label><details data-frogger-sort-custom><summary>Choose keywords</summary><form class="frogger-keyword-entry"><input data-frogger-custom-keywords aria-label="Custom keyword" placeholder="Enter a keyword or phrase" maxlength="80"><button type="submit" data-frogger-add-keyword>Add</button></form><ul data-frogger-keyword-list aria-label="Added keywords"></ul><small>Added keywords appear below. Enable Custom to include them in sorting.</small></details></section></div><p data-frogger-criteria-status role="status"></p>';
       const run=find(panel,'[data-frogger-run]'), chain=find(panel,'[data-frogger-chain]');
@@ -160,12 +158,11 @@
       });
       panel.addEventListener('change',event=>{
         if(running)return;invalidate(active);
-        if(event.target.hasAttribute('data-frogger-move-originals')){steps[active].moveOriginals=event.target.checked;render();}
         if(event.target.hasAttribute('data-frogger-input-branch')){steps[active].inputBranch=event.target.value;render();}
         if(event.target.hasAttribute('data-frogger-swatch')){steps[active].swatches[event.target.dataset.froggerSwatch]=event.target.value;render();}
         if(event.target.hasAttribute('data-frogger-color')){const step=steps[active],color=event.target.dataset.froggerColor;event.target.checked?step.selected.add(color):step.selected.delete(color);message='';render();}
         for(const category of ['color','custom'])if(event.target.hasAttribute('data-frogger-enable-'+category)){steps[active][category+'Enabled']=event.target.checked;message='';render();}
-        if(event.target.hasAttribute('data-frogger-operation')){if(event.target.value!=='duplicate'&&steps[active].destination?.current){release(steps[active].destination);steps[active].destination=null;}steps[active].operation=event.target.value;if(event.target.value==='duplicate'){steps[active].customEnabled=true;steps[active].customOpen=true;}render();}
+        if(event.target.hasAttribute('data-frogger-operation')){if(event.target.value!=='duplicate'&&steps[active].destination?.current){release(steps[active].destination);steps[active].destination=null;}steps[active].operation=event.target.value;render();}
       });
       panel.addEventListener('click',async event=>{
         const button=event.target.closest('button');if(!button||button.disabled)return;
@@ -188,8 +185,8 @@
               if(choice?.native)await loadSource(index,choice);
               if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source');if(folder)await loadSource(index,folder);}
             }else{
-              let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true}:null);
-              if(folder?.provider==='current')folder=currentLocation(sourceFor(index),null);
+              let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true,currentLabel:key==='destination'?'Source':'Current'}:null);
+              if(folder?.provider==='current')folder=currentLocation(sourceFor(index),null,key==='destination'?'Source':'Current');
               if(folder?.provider==='device-save'){const saved=await folder.saving;message=saved.method==='share'?'Files save sheet opened. Sorted results remain available here.':'ZIP download started. Open it in Files to extract the sorted folders.';folder=null;}
               if(folder?.provider==='drive')folder=await window.GorgonFroggerDrive.chooseFolder('destination');
               if(folder&&realDestination(folder))setFolder(index,key,folder);
@@ -204,13 +201,13 @@
               const files=i===0?source.files:(source?.files||[]);
               const maxFiles=i?320:20,maxBytes=(i?32:8)*1024*1024;
               if(!files.length||files.length>maxFiles||files.reduce((sum,file)=>sum+file.size,0)>maxBytes)throw Error('Operation '+(i+1)+': source is empty or exceeds '+maxFiles+' files / '+(i?32:8)+' MiB.');
-              if(current.operation==='duplicate'&&current.moveOriginals&&!current.originals.current&&source.drive&&!current.originals.drive)throw Error('Choose a Drive Originals Destination to move Drive originals.');
+              if(current.operation==='duplicate'&&!current.originals.current&&source.drive&&!current.originals.drive)throw Error('Choose a Drive Originals Destination to move Drive originals.');
               message='Operation '+(i+1)+' / '+steps.length+': '+labels[current.operation]+'…';render();
               if(!current.result){
                 const supported=files.filter(file=>/.(png|jpe?g|webp)$/i.test(file.name));
                 if(['sort','variants'].includes(current.operation)&&supported.length!==files.length)throw Error('Sort and Variants support images only. Choose PNG, JPEG or WebP files.');
-                current.result=current.operation==='sort'?await window.GorgonFroggerDrive.sort(files,criteria(current),!!current.destination.export):current.operation==='variants'?await window.GorgonFroggerDrive.variants(files,colorsFor(current),!!current.destination.export,current.swatches):await window.GorgonFroggerDrive.duplicate(files,current.operation==='duplicate'?current.custom:[],!!current.destination.export);
-                if(current.operation==='duplicate'){current.result.flat=true;current.originalsResult=await window.GorgonFroggerDrive.duplicate(files,current.custom,!!current.originals.export&&!current.originals.current,true);current.originalsResult.flat=true;}
+                current.result=current.operation==='sort'?await window.GorgonFroggerDrive.sort(files,criteria(current),!!current.destination.export):current.operation==='variants'?await window.GorgonFroggerDrive.variants(files,colorsFor(current),!!current.destination.export,current.swatches):await window.GorgonFroggerDrive.duplicate(files,current.operation==='duplicate'?criteria(current):[],!!current.destination.export);
+                if(current.operation==='duplicate'){current.result.flat=true;current.originalsResult=await window.GorgonFroggerDrive.duplicate(files,criteria(current),!!current.originals.export&&!current.originals.current,true);current.originalsResult.flat=true;}
               }
               const saveOutput=async(result,destination,label)=>{
                 const progress=(done,total)=>{message='Operation '+(i+1)+' / '+steps.length+': '+label+' saved '+done+' / '+total;render();};
@@ -220,16 +217,16 @@
               };
               // Copy every matching file successfully before any original is moved.
               await saveOutput(current.result,current.destination,current.operation==='duplicate'?'Duplicates':'Output');
-              if(current.originalsResult){if(current.moveOriginals&&!current.originals.current)await saveOutput(current.originalsResult,current.originals,'Originals');else{release(current.originals);current.originals.files=outputFiles(current.originalsResult,current.originals);current.originals.entries=entriesFor(current.originals.files);}}
+              if(current.originalsResult){if(!current.originals.current)await saveOutput(current.originalsResult,current.originals,'Originals');else{release(current.originals);current.originals.files=outputFiles(current.originalsResult,current.originals);current.originals.entries=entriesFor(current.originals.files);}}
               current.completed=true;current.preview='destination';
             }
-            message=steps.some(step=>step.destination.export||step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            message=steps.some(step=>step.destination.export||!step.originals?.current&&step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
           }catch(error){message=error.message;}finally{running=false;}
         }
         render();
       });
     }
-    scene.addEventListener('gorgon-command',event=>{event.detail.report('Choose an operation, source, destination and criteria. Duplicate provides optional Move originals and Originals/Duplicates branches.');});
+    scene.addEventListener('gorgon-command',event=>{event.detail.report('Choose an operation, source, destination and criteria. Duplicate moves originals only when Originals Destination differs from Current, with Originals/Duplicates chain branches.');});
     render();
   }
 })();

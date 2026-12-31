@@ -392,7 +392,7 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       let googleButton;
-      for (const label of [...(options?.allowCurrent?['Current']:[]),'Device', 'Google Drive', 'Cancel']) {
+      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device', 'Google Drive', 'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
@@ -400,7 +400,7 @@
 
         button.addEventListener('click', async () => {
           try {
-            if(label==='Current'){resolve({provider:'current'});dialog.close();return;}
+            if(options?.allowCurrent&&label===(options.currentLabel||'Current')){resolve({provider:'current'});dialog.close();return;}
             if (label === 'Device') {
               if (window.FroggerNative) {
                 const folder = await window.FroggerNative.chooseDirectory({mode:kind});
@@ -582,7 +582,7 @@
   function checkFiles(files){if(!files.length||files.length>320||files.reduce((n,f)=>n+f.size,0)>32*1024*1024)throw Error('Operation input exceeds 320 files / 32 MiB or is empty.');}
   async function duplicate(files, keywords = [], archive = false, originals = false) {
     checkFiles(files);
-    const terms=keywords.map(normalizeName).filter(Boolean),outputFiles=[],occupied=new Set();
+    const terms=keywords.map(normalizeName).filter(Boolean).flatMap(term=>term==='deep moss green'?[term,'moss green']:[term]),outputFiles=[],occupied=new Set();
     for(const file of files){
       const stem=' '+normalizeName(file.name.replace(/\.[^.]+$/,''))+' ';
       if(terms.length&&!terms.some(term=>stem.includes(' '+term+' ')))continue;
