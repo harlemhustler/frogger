@@ -366,7 +366,7 @@
       dialog.className = 'frogger-browser frogger-provider';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
-      let googleButton,deviceConfirm;
+      let googleButton;
       for (const label of ['Device', 'Google Drive', 'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -390,9 +390,7 @@
               }
               if (typeof window.showDirectoryPicker !== 'function') {
                 if(existing?.exportFile){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}
-                status.textContent='Device destination: you will choose and confirm the save location during execution. The chain pauses for each device output before continuing.';
-                if(!deviceConfirm){const confirm=deviceConfirm=document.createElement('button');confirm.type='button';confirm.setAttribute('data-frogger-confirm-device','');confirm.textContent='Confirm Device';confirm.addEventListener('click',()=>{resolve({device:true,export:true,name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();});dialog.append(confirm);}
-                return;
+                resolve({device:true,export:true,name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
               }
               const handle = await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
               resolve({device:true, handle, name:handle.name,path:'Device / '+handle.name});
@@ -416,7 +414,7 @@
       document.body.append(dialog);
       dialog.showModal();
       prepare().then(() => { if (dialog.open) googleButton.disabled = false; })
-        .catch(error => { if(!deviceConfirm)status.textContent = error.message; });
+        .catch(error => { if(dialog.open)status.textContent = error.message; });
     });
   }
   async function exportDevice(destination){

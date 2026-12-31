@@ -74,7 +74,7 @@ const destinationChoice=drive.chooseDestination();
 const destinationDialog=document.body.children.at(-1);
 assert.deepEqual(destinationDialog.children.filter(item=>item.tag==='button').map(item=>item.textContent),['Device','Google Drive','Cancel']);
 await destinationDialog.children[0].handlers.click();
-assert.match(destinationDialog.children.find(e=>e.tag==='p').textContent,/chain pauses for each device output/);await destinationDialog.children.find(e=>e.textContent==='Confirm Device').handlers.click();
+assert.equal(destinationDialog.open,false,'Device selection completes immediately without another confirmation');
 const exportTarget=await destinationChoice;assert.equal(exportTarget.export,true);assert.equal(exportTarget.handle,undefined,'Export target must not claim a filesystem handle');assert.match(exportTarget.path,/during execution/);
 window.showDirectoryPicker=async()=>({name:'Chosen locally',kind:'directory'});
 const nativeDestination=drive.chooseDestination();

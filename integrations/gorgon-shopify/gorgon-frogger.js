@@ -21,7 +21,23 @@
     };
     const valid=step=>{if(step.operation==='duplicate')return true;const names=step.operation==='variants'?colorsFor(step):step.operation==='duplicate_move'?step.custom:criteria(step);return names.length>0&&names.every(step.operation==='duplicate_move'?validKeyword:validName)&&new Set(names.map(normalize)).size===names.length;};
     const realDestination=folder=>!!(folder?.drive&&folder.id||folder?.device&&(folder.export||folder.handle||folder.native&&folder.id));
-    const ready=()=>!!steps[0].source&&!steps[0].source.loading&&steps[0].source.files?.length&&steps.every((step,i)=>labels[step.operation]&&valid(step)&&realDestination(step.destination)&&(step.operation!=='duplicate_move'||realDestination(step.originals))&&(!i||steps[i-1].operation!=='duplicate_move'||['originals','duplicates'].includes(step.inputBranch)));
+    function runBlocker(){
+      const source=steps[0].source;
+      if(!source)return 'Choose a source folder or upload files.';
+      if(source.loading)return 'Loading source files…';
+      if(source.error)return source.error;
+      if(!source.files?.length)return 'The selected source has no loaded files. Choose the source again.';
+      for(let i=0;i<steps.length;i++){
+        const step=steps[i],prefix='Operation '+(i+1)+': ';
+        if(!labels[step.operation])return prefix+'choose an available operation.';
+        if(!valid(step))return prefix+(step.operation==='duplicate_move'?'add at least one matching keyword.':'select at least one color or enabled keyword.');
+        if(!realDestination(step.destination))return prefix+'choose a destination (Drive or Device).';
+        if(step.operation==='duplicate_move'&&!realDestination(step.originals))return prefix+'choose the Originals destination.';
+        if(i&&steps[i-1].operation==='duplicate_move'&&!['originals','duplicates'].includes(step.inputBranch))return prefix+'choose Originals or Duplicates as the chain source.';
+      }
+      return '';
+    }
+    const ready=()=>!runBlocker();
     const release=folder=>{for(const entry of folder?.entries||[])if(entry.previewUrl)URL.revokeObjectURL(entry.previewUrl);};
     const entriesFor=files=>files.map(file=>({name:file.froggerRelativePath||file.webkitRelativePath||file.name,directory:false,previewUrl:/\.(png|jpe?g|webp)$/i.test(file.name)?URL.createObjectURL(file):null}));
     const outputFiles=(result,destination)=>result.outputFiles.map(item=>{const name=item.path.split('/').at(-1),file=new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.webp$/i.test(name)?'image/webp':/\.jpe?g$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream'});file.froggerRelativePath=item.path;const receipt=result.driveReceipts?.[destination?.id+'/'+item.path];if(receipt?.saved&&receipt.parent)file.froggerSource={id:receipt.id,parent:receipt.parent};return file;});
@@ -74,7 +90,7 @@
         for(const tab of panel.querySelectorAll('[data-frogger-step]')){
           const index=Number(tab.dataset.froggerStep);tab.disabled=running||index>=steps.length;tab.setAttribute('aria-pressed',String(index===active));tab.textContent=(index+1)+'. '+(steps[index]?labels[steps[index].operation]||'Operation':'Operation');
         }
-        const run=find(panel,'[data-frogger-run]');run.disabled=running||!ready();run.textContent=running?'Working…':steps.length>1?'Run Chain':'Run '+labels[step.operation];
+        const run=find(panel,'[data-frogger-run]');run.disabled=running||!ready();run.title=runBlocker();run.textContent=running?'Working…':steps.length>1?'Run Chain':'Run '+labels[step.operation];
         const chain=find(panel,'[data-frogger-chain]');chain.hidden=false;chain.disabled=running||active!==steps.length-1||steps.length>=4||!realDestination(step.destination)||step.operation==='duplicate_move'&&!realDestination(step.originals)||!valid(step);
         for(const input of panel.querySelectorAll('[data-frogger-custom-keywords],[data-frogger-add-keyword],[data-frogger-enable-color],[data-frogger-enable-custom],[data-frogger-new-color],[data-frogger-add-color],[data-frogger-operation]'))input.disabled=running;
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:step.preview==='originals'?step.originals:null;
@@ -86,6 +102,8 @@
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
         find(panel,'[data-frogger-slide-by="-1"]').disabled=step.slide===0;find(panel,'[data-frogger-slide-by="1"]').disabled=step.slide+1>=entries.length;
         const save=find(panel,'[data-frogger-download]');save.hidden=!(step.preview==='originals'?step.originals:step.destination)?.exportFile;save.disabled=running;save.textContent='Location';
+        const warning=find(panel,'[data-frogger-device-warning]');warning.hidden=!(step.destination?.export||step.originals?.export);warning.textContent='Device selected. After each operation runs, choose and confirm the destination for each Device output before the chain continues.';
+        if(!running&&runBlocker())find(panel,'[data-frogger-folder-status]').textContent=runBlocker();
         const help=panel.querySelector('.frogger-run-controls > small');if(help)help.textContent=step.operation==='variants'?'Up to 20 input images / 8 MiB, 32 colors, 320 output variants / 32 MiB.':step.operation==='duplicate_move'?'Matching files only. Choose distinct Originals and Duplicates folders. iPad Files exports retain source originals.':'Up to 20 input files / 8 MiB. Chain uses only the previous output, up to 320 files / 32 MiB.';
       }
     }
@@ -100,7 +118,7 @@
         const files=await (folder.native?window.GorgonFroggerDrive.readFolder(folder,true):window.GorgonFroggerDrive.readSource(folder,true));
         if(revision!==sourceRevision)return;
         setFolder(index,'source',folder,files);
-      }catch(error){if(revision===sourceRevision){steps[index].source.loading=false;message=error.message;render();}}
+      }catch(error){if(revision===sourceRevision){steps[index].source.loading=false;steps[index].source.error=error.message;message=error.message;render();}}
     }
     for(const panel of panels){
       const select=find(panel,'[data-frogger-operation]');for(const [value,label] of Object.entries(labels)){let option=[...select.options].find(o=>o.value===value);if(!option){option=document.createElement('option');option.value=value;select.add(option,select.options[2]||null);}option.textContent=label;option.disabled=false;}for(const option of [...select.options])if(option.disabled&&option.textContent==='Duplicate')option.remove();for(const value of Object.keys(labels).reverse()){const option=[...select.options].find(o=>o.value===value);select.insertBefore(option,select.options[1]||null);}
@@ -110,6 +128,7 @@
       field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-color>Color</label><details data-frogger-sort-color><summary>Choose colors</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details></section><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-custom>Custom</label><details data-frogger-sort-custom><summary>Choose keywords</summary><form class="frogger-keyword-entry"><input data-frogger-custom-keywords aria-label="Custom keyword" placeholder="Enter a keyword or phrase" maxlength="80"><button type="submit" data-frogger-add-keyword>Add</button></form><ul data-frogger-keyword-list aria-label="Added keywords"></ul><small>Added keywords appear below. Enable Custom to include them in sorting.</small></details></section></div><p data-frogger-criteria-status role="status"></p>';
       const run=find(panel,'[data-frogger-run]'), chain=find(panel,'[data-frogger-chain]');
       const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain,find(panel,'[data-frogger-download]'));
+      const deviceWarning=document.createElement('p');deviceWarning.dataset.froggerDeviceWarning='';deviceWarning.setAttribute('role','note');deviceWarning.hidden=true;actions.after(deviceWarning);
       const picker=find(panel,'[data-frogger-picker]');let pending=null;
       picker.addEventListener('change',()=>{
         if(pending===null)return;const files=[...picker.files];
@@ -165,7 +184,7 @@
         }else if(button.hasAttribute('data-frogger-run')){
           running=true;render();
           try{
-            if(!ready())throw Error('Choose source, criteria, destinations and any previous-output branch for each operation.');
+            if(!ready())throw Error(runBlocker());
             for(let i=0;i<steps.length;i++){
               active=i;const current=steps[i],source=sourceFor(i);if(current.completed)continue;
               const files=i===0?source.files:(source?.files||[]);
