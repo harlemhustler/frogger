@@ -16,7 +16,7 @@ try{
   const host=path.resolve(dir,'../../../Gorgon PROJECT/.worktrees/digipro-store-20261228/assets');for(const name of ['gorgon.css','gorgon-bot-panels.css'])await page.addStyleTag({path:path.join(host,name)});
   await page.addScriptTag({path:path.join(dir,'gorgon-frogger-drive.js')});
   const engine=await page.evaluate(async()=>{
-   const api=window.GorgonFroggerDrive,canvas=document.createElement('canvas');canvas.width=2;canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(80,90,100,1)';ctx.fillRect(0,0,1,1);
+   const api=window.GorgonFroggerDrive,canvas=document.createElement('canvas');canvas.width=2;canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle='black';ctx.fillRect(0,0,1,1);
    const png=await new Promise(resolve=>canvas.toBlob(resolve));const file=new File([png],'Art Navy_Blue.png',{type:'image/png'});file.froggerSource={id:'original-art',parent:'source'};
    window.fixtureFiles=[file,new File(['document-bytes'],'Notes Red.txt',{type:'text/plain'}),new File(['extensionless'],'README')];
    const variants=await api.variants([file],['Red','Navy Blue'],true);const pixels=[];

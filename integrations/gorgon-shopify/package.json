@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node drive-controls.test.mjs && node sort-controls.test.mjs && node folder-previews.test.mjs && node operations.test.mjs && node device-chain.test.mjs && node picker-defaults.test.mjs && node zip-input.test.mjs && node output-format.test.mjs && node consecutive-device.test.mjs"
+    "test": "node build-variants.mjs --check && node color-variants/core.test.mjs && node drive-controls.test.mjs && node sort-controls.test.mjs && node folder-previews.test.mjs && node operations.test.mjs && node device-chain.test.mjs && node picker-defaults.test.mjs && node zip-input.test.mjs && node output-format.test.mjs && node consecutive-device.test.mjs && node variants-images.test.mjs && node variants-formats.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"

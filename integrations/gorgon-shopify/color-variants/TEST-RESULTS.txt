@@ -1,0 +1,10 @@
+PASS 16 unique palette entries
+PASS ink detail, white negative space, and alpha are preserved in appropriate modes
+PASS selective color preserves different-color pixels, excluded same-color pixels, tonal variation, and source alpha
+PASS black and white selective variants retain tonal separation
+PASS ambiguous multicolor source rejected rather than flattened
+PASS Wolf1 WebP: sixteen individual 1500x2000 RGBA PNGs, exact ink RGB and nonempty coverage
+PASS Waist1 PNG: 1760x576, every alpha value unchanged, white features preserved, dark ink recolored
+PASS JPEG input decodes and returns PNG
+PASS historical Wolf1 red alpha matches all 3,000,000 pixels in saved ZIP (exact comparison)
+PASS browser module syntax check (browser runtime not tested)

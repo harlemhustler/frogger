@@ -1,0 +1,1 @@
+{"name":"frogger-variants-handoff","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node test.mjs","preview":"node preview.mjs"},"dependencies":{"sharp":"0.35.6"},"engines":{"node":">=20.9.0"}}

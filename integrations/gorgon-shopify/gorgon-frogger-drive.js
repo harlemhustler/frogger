@@ -3,6 +3,7 @@
   const browserStyle = document.createElement('style');
   browserStyle.textContent = "\ndialog.frogger-browser{box-sizing:border-box!important;width:calc(100% - 24px)!important;max-width:680px!important;max-height:90vh!important;max-height:90dvh!important;margin:auto!important;padding:16px!important;border:1px solid #567367!important;border-radius:8px!important;background:#103d30!important;color:#f3f4ef!important;font:16px/1.4 Arial,sans-serif!important;text-align:left!important;overflow:auto!important;box-shadow:0 12px 40px #0004!important}\ndialog.frogger-browser::backdrop{background:#0007}\n.frogger-browser *{box-sizing:border-box!important;letter-spacing:normal!important;text-transform:none!important}\n.frogger-browser h2{margin:0 0 12px!important;font:600 18px/1.4 Arial,sans-serif!important;color:#f3f4ef!important}\n.frogger-browser button{appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;min-height:44px!important;width:auto!important;max-width:100%!important;margin:0!important;padding:10px 12px!important;border:1px solid #567367!important;border-radius:4px!important;background:#103d30!important;color:#f3f4ef!important;font:400 14px/1.4 Arial,sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important;box-shadow:none!important;cursor:pointer!important}\n.frogger-browser button:hover{background:#1a4b3b!important}\n.frogger-browser button:disabled{opacity:.45!important;cursor:default!important}\n.frogger-browser button:focus-visible,.frogger-browser input:focus-visible{outline:2px solid #c9a84f!important;outline-offset:2px!important}\n.frogger-browser .frogger-browser-nav{display:flex!important;flex-wrap:wrap!important;gap:4px!important;margin:0 0 12px!important;padding:0 0 12px!important;border-bottom:1px solid #567367!important}\n.frogger-browser .frogger-browser-search{display:flex!important;gap:8px!important;margin:0 0 12px!important}\n.frogger-browser input{appearance:none!important;min-width:0!important;width:100%!important;flex:1!important;min-height:44px!important;margin:0!important;padding:10px!important;border:1px solid #567367!important;border-radius:4px!important;background:#103d30!important;color:#f3f4ef!important;font:16px/1.4 Arial,sans-serif!important}\n.frogger-browser .frogger-browser-path{display:flex!important;flex-wrap:wrap!important;gap:4px!important;align-items:center!important;margin:0 0 8px!important;font-size:14px!important;overflow-wrap:anywhere!important}\n.frogger-browser-path button{border:0!important;padding:6px!important;color:#e5c771!important;min-height:44px!important}\n.frogger-browser-path button+button:before{content:' / ';color:#b9c9be;margin-right:8px}\n.frogger-browser .frogger-browser-rows{display:flex!important;flex-direction:column!important;gap:0!important;min-height:100px!important;max-height:38vh!important;overflow:auto!important;border:1px solid #567367!important;border-radius:4px!important;margin:0!important}\n.frogger-browser-rows button{flex-shrink:0!important;width:100%!important;border:0!important;border-bottom:1px solid #567367!important;border-radius:0!important;text-align:left!important}\n.frogger-browser-rows button:before{content:'';display:block;flex:0 0 18px;width:18px;height:13px;margin-right:12px;border:1px solid #b9c9be;border-radius:2px;background:#1a4b3b}\n.frogger-browser .frogger-browser-status{margin:10px 0!important;color:#b9c9be!important;font:14px/1.4 Arial,sans-serif!important;overflow-wrap:anywhere!important}\n.frogger-browser .frogger-browser-actions{display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;padding-top:12px!important;border-top:1px solid #567367!important;margin-top:12px!important}\n.frogger-browser-actions button:first-child{background:#c9a84f!important;border-color:#c9a84f!important;color:#103d30!important}\ndialog.frogger-provider{max-width:400px!important;display:revert!important}\n.frogger-provider>button{margin:4px!important}\n";
   browserStyle.textContent+='.frogger-browser [hidden]{display:none!important}.frogger-browser select{appearance:auto!important;min-height:44px!important;min-width:0!important;max-width:100%!important;background:#103d30!important;color:#f3f4ef!important;border:1px solid #567367!important;border-radius:4px!important;padding:8px!important;font:14px Arial,sans-serif!important}.frogger-browser-nav>form{flex-basis:100%;flex-wrap:wrap}';
+  browserStyle.textContent+='.gorgon-frogger .frogger-variant-settings[hidden]{display:none!important}.gorgon-frogger .frogger-variant-settings:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.frogger-variant-settings label{max-width:100%;font-size:13px}.frogger-variant-settings select{max-width:100%;min-height:36px;background:#103d30;color:#e5c771;border:1px solid #567367;border-radius:4px}.frogger-variant-settings input[type=color]{width:44px;height:36px;padding:2px}';
   document.head.append(browserStyle);
   const criteriaStyle=document.createElement('style');
   criteriaStyle.textContent='.gorgon-frogger .frogger-sort-dropdowns{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gorgon-frogger .frogger-sort-dropdowns details{min-width:0;border:1px solid #567367;border-radius:6px;padding:12px;background:#103d30;color:#f3f4ef}.gorgon-frogger .frogger-sort-dropdowns summary{cursor:pointer;color:#e5c771;font-weight:600;min-height:32px}.gorgon-frogger [data-frogger-color-list]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px!important;max-height:280px;overflow:auto;margin:12px 0}.gorgon-frogger [data-frogger-color-list] label{display:flex!important;align-items:center;gap:8px;margin:0!important;min-height:36px;font-size:14px}.gorgon-frogger [data-frogger-color-list] input{appearance:auto!important;width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;accent-color:#c9a84f;margin:0!important}.gorgon-frogger .frogger-add-color{display:flex;gap:8px;flex-wrap:wrap}.gorgon-frogger .frogger-add-color input{min-width:100px;flex:1}.gorgon-frogger [data-frogger-custom-keywords]{width:100%;margin:10px 0;padding:10px;box-sizing:border-box;background:#103d30;color:#fff;border:1px solid #567367;border-radius:4px;font:16px/1.4 Arial,sans-serif}.gorgon-frogger .frogger-execution-actions{display:flex!important;flex-wrap:wrap;gap:10px;grid-column:1/-1}.gorgon-frogger .frogger-execution-actions button{width:auto!important;min-width:100px}.gorgon-frogger .frogger-sort-dropdowns small{display:block}@media(max-width:640px){.gorgon-frogger .frogger-sort-dropdowns{grid-template-columns:1fr}.gorgon-frogger [data-frogger-color-list]{grid-template-columns:repeat(2,minmax(0,1fr))}}';
@@ -601,12 +602,179 @@
     return result;
   }
 
-  const palette = Object.freeze({
-    'Baby Blue':'#89CFF0','Black':'#000000','Burnt Brown':'#8A3324','Burnt Orange':'#CC5500',
-    'Deep Moss Green':'#355E3B','Deep Purple':'#4B0082','Gold':'#FFD700','Grey':'#808080',
-    'Lavender':'#E6E6FA','Navy Blue':'#000080','Pink':'#FFC0CB','Red':'#FF0000',
-    'Soft Olive':'#A3A86D','Teal':'#008080','White':'#FFFFFF','Yellow':'#FFFF00'
-  });
+  // BEGIN RECOVERED VARIANTS
+// Pure RGBA processing. No DOM, dependencies, credentials, or model assets.
+const DEFAULT_COLORS = Object.freeze([
+ ["Baby Blue","#89CFF0"],["Black","#000000"],["Burnt Brown","#8B5A2B"],
+ ["Burnt Orange","#EB9F34"],["Deep Moss Green","#4B6F44"],["Deep Purple","#6A4E82"],
+ ["Gold","#D4AF37"],["Grey","#808080"],["Lavender","#B59BC0"],
+ ["Navy Blue","#000080"],["Pink","#FFC0CB"],["Red","#FF0000"],
+ ["Soft Olive","#A8C57E"],["Teal","#008080"],["White","#FFFFFF"],["Yellow","#FFFF00"]
+].map(([name,hex])=>Object.freeze({name,hex})));
+const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
+function hexRGB(hex) {
+ if(typeof hex!=="string" || !/^#[0-9a-f]{6}$/i.test(hex)) throw new TypeError("Expected #RRGGBB");
+ return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+}
+const lum=(r,g,b)=>(299*r+587*g+114*b)/255000;
+function hsl(r,g,b) {
+ r/=255;g/=255;b/=255;
+ const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2;
+ if(!d) return [0,0,l];
+ const s=d/(1-Math.abs(2*l-1));
+ let h=max===r?(g-b)/d:max===g?(b-r)/d+2:(r-g)/d+4;
+ return [((h*60+360)%360),s,l];
+}
+const smooth=(v)=>{v=clamp(v);return v*v*(3-2*v);};
+const within=(d,full,fade)=>1-smooth((d-full)/Math.max(fade,1e-6));
+function validate(rgba,w,h) {
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>24e6 ||
+    !(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==4*w*h)
+   throw new RangeError("Expected RGBA8 and dimensions up to 24 megapixels");
+}
+// Conservative helper for opaque, high-contrast grayscale graphics only.
+// It cannot infer semantic intent; ambiguous art must use explicit selection.
+function inferInk(rgba,w,h) {
+ validate(rgba,w,h);
+ let visible=0,neutral=0,extreme=0,black=0,white=0,edge=0,edgeBlack=0,edgeWhite=0,transparent=0;
+ for(let p=0;p<w*h;p++){
+  let i=p*4,a=rgba[i+3]; if(a!==255)transparent++; if(!a)continue;
+  let r=rgba[i],g=rgba[i+1],b=rgba[i+2],l=lum(r,g,b);
+  visible++; if(Math.max(r,g,b)-Math.min(r,g,b)<=12)neutral++;
+  if(l<=.08){black++;extreme++;} if(l>=.92){white++;extreme++;}
+  let x=p%w,y=Math.floor(p/w);
+  if(x===0||x===w-1||y===0||y===h-1){edge++;if(l<=.08)edgeBlack++;if(l>=.92)edgeWhite++;}
+ }
+ if(!visible||neutral/visible<.99||extreme/visible<.8)throw new Error("Ambiguous source: specify target color or region mask.");
+ if(transparent){
+  if(black/visible>.95)return "dark";
+  if(white/visible>.95)return "light";
+  throw new Error("Transparent mixed-tone art: specify ink polarity or region.");
+ }
+ if(Math.min(black,white)/visible<.005)throw new Error("No distinct ink and matte found.");
+ if(edgeWhite/edge>.95)return "dark";
+ if(edgeBlack/edge>.95)return "light";
+ throw new Error("Ambiguous matte: specify ink polarity or target color.");
+}
+// Prepare immutable selection and tone information once per source.
+// mask: width*height bytes, 0 outside, 255 inside, feathered values allowed.
+function prepareSelection(rgba,width,height,options={}) {
+ validate(rgba,width,height);
+ const source=new Uint8ClampedArray(rgba);
+ const {mask}=options;
+ if(mask!=null && (!(mask instanceof Uint8Array||mask instanceof Uint8ClampedArray)||mask.length!==width*height))
+   throw new TypeError("Mask must be one byte per source pixel");
+ const mode=options.mode??"auto";
+ if(!["auto","ink","color","region"].includes(mode))throw new Error("Unknown selection mode");
+ if(mode==="auto"&&mask)throw new Error("Use explicit selection mode with a mask");
+ const m=mode==="auto"?"ink":mode;
+ const polarity=mode==="auto"?inferInk(source,width,height):options.polarity;
+ const background=options.background??"preserve";
+ if(m==="ink"&&!["dark","light"].includes(polarity))throw new Error("Ink polarity required");
+ if(!["preserve","transparent","white","black"].includes(background))throw new Error("Invalid background");
+ if(m!=="ink"&&background!=="preserve")throw new Error("Only ink mode can change the matte");
+ if(m==="ink"&&mask)throw new Error("Use region or color mode for a spatial mask; ink mode processes the full design.");
+ if(m==="region"&&!mask)throw new Error("Region requires a spatial mask");
+ const ref=m==="ink"?null:hsl(...hexRGB(options.sourceColor));
+ const hueTolerance=options.hueTolerance??20,hueFeather=options.hueFeather??14;
+ if(!Number.isFinite(hueTolerance)||hueTolerance<0||hueTolerance>180||!Number.isFinite(hueFeather)||hueFeather<0||hueFeather>180)throw new Error("Invalid hue tolerance");
+ const weights=new Float32Array(width*height), tones=m==="ink"?null:new Float32Array(width*height);
+ let selected=0;
+ for(let p=0;p<weights.length;p++){
+  const i=p*4,r=source[i],g=source[i+1],b=source[i+2],a=source[i+3];
+  if(!a)continue;
+  if(m==="ink"){
+   // Canvas unpremultiplication has up to one 8-bit quantum of channel spread at low alpha.
+   if(Math.max(r,g,b)-Math.min(r,g,b)>24+255/a)throw new Error("Ink mode is for grayscale art; use color or region for multicolor images.");
+   const l=lum(r,g,b);
+   weights[p]=polarity==="dark"?1-l:l;
+  }else{
+   const [h,s,l]=hsl(r,g,b); tones[p]=l;
+   let weight=1;
+   if(m==="color"){
+    if(ref[1]<.15) {
+     // Neutral target: limit saturation and lightness proximity.
+     weight=within(s,.12,.15)*within(Math.abs(l-ref[2]),.15,.20);
+    }else{
+     const dh=Math.min(Math.abs(h-ref[0]),360-Math.abs(h-ref[0]));
+     weight=within(dh,hueTolerance,hueFeather)*smooth((s-.07)/.15);
+    }
+   }
+   weights[p]=weight*(mask?mask[p]/255:1);
+  }
+  if(weights[p]>.001)selected++;
+ }
+ if(!selected)throw new Error("Selection is empty; check target color or mask.");
+ return {source,width,height,mode:m,polarity,background,weights,tones,referenceLightness:ref?.[2]};
+}
+// Darker/lighter pixels become shades of the target swatch. Black/white need
+// headroom, otherwise one half of the tonal range collapses into a flat fill.
+function shade(target,l,ref) {
+ const anchor=target.every(v=>v===0)?[38,38,38]:target.every(v=>v===255)?[217,217,217]:target;
+ if(l<ref) {const t=ref>0?l/ref:1;return anchor.map(v=>v*t);}
+ const t=ref<1?(l-ref)/(1-ref):0;
+ return anchor.map(v=>v+(255-v)*t);
+}
+function renderVariant(plan,hex) {
+ const target=hexRGB(hex),{source,weights,tones,mode,background,polarity,referenceLightness}=plan;
+ const out=new Uint8ClampedArray(source);
+ for(let p=0;p<weights.length;p++){
+  const i=p*4,w=weights[p],a=source[i+3]/255;
+  if(mode==="ink"){
+   if(background==="transparent"){
+    out[i]=target[0];out[i+1]=target[1];out[i+2]=target[2];out[i+3]=Math.round(255*w*a);
+   }else if(background==="preserve"){
+    const matte=polarity==="dark"?255:0;
+    for(let k=0;k<3;k++)out[i+k]=Math.round(target[k]*w+matte*(1-w));
+    // The original geometric alpha is untouched.
+   }else{
+    const matte=background==="white"?255:0;
+    for(let k=0;k<3;k++)out[i+k]=Math.round(target[k]*w*a+matte*(1-w*a));
+    out[i+3]=255;
+   }
+  }else if(w>0){
+   const color=shade(target,tones[p],referenceLightness);
+   for(let k=0;k<3;k++)out[i+k]=Math.round(source[i+k]*(1-w)+color[k]*w);
+   // Never replace or bake the original alpha for selective recoloring.
+  }
+ }
+ return out;
+}
+function variantFilename(sourceName,color) {
+ const stem=String(sourceName).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9_-]+/g,"_")||"image";
+ const name=String(color.name??color.hex).trim().replace(/[^a-zA-Z0-9_-]+/g,"_")||"Color";
+ return stem+"_"+name+".png";
+}
+function validateColors(colors) {
+ if(!Array.isArray(colors)||!colors.length)throw new TypeError("Select at least one color");
+ for(const c of colors)hexRGB(c.hex);
+ const names=colors.map(c=>variantFilename("image",c).toLowerCase());
+ if(new Set(names).size!==names.length)throw new Error("Duplicate color filenames");
+}
+
+// Each yield is one PNG File. The existing caller owns progress, save, and chain.
+async function* generateVariants(sourceFile,colors=DEFAULT_COLORS,selection={}) {
+ validateColors(colors);
+ // use browser decoder for PNG/JPEG/WebP (static inputs only).
+ const bitmap=await createImageBitmap(sourceFile,{imageOrientation:"from-image"});
+ let canvas;
+ try {
+  const {width,height}=bitmap;
+  if(width*height>16e6)throw new Error("Image exceeds 16 megapixels");
+  canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true,colorSpace:"srgb"});
+  if(!ctx)throw new Error("Canvas unavailable");
+  ctx.drawImage(bitmap,0,0);
+  const plan=prepareSelection(ctx.getImageData(0,0,width,height).data,width,height,selection);
+  for(const color of colors){
+   ctx.putImageData(new ImageData(renderVariant(plan,color.hex),width,height),0,0);
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed")),"image/png"));
+   yield new File([blob],variantFilename(sourceFile.name??"image",color),{type:"image/png"});
+  }
+ } finally {bitmap.close();if(canvas)canvas.width=canvas.height=0;}
+}
+  // END RECOVERED VARIANTS
+  const palette = Object.freeze(Object.fromEntries(DEFAULT_COLORS.map(color=>[color.name,color.hex])));
   const base64=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);};
   const safeName=name=>name&&name.length<=180&&!/[\\/:*?"<>|\x00-\x1f]/.test(name)&&!name.startsWith('.');
   function checkFiles(files){if(!files.length||files.length>320||files.reduce((n,f)=>n+f.size,0)>32*1024*1024)throw Error('Operation input exceeds 320 files / 32 MiB or is empty.');}
@@ -628,31 +796,24 @@
   function colorValue(name, overrides={}) {
     const value=overrides[name]||palette[name]||name;
     if(!CSS.supports('color',value))throw Error('Choose a color value for '+name+'.');
-    return value;
+    if(/^#[0-9a-f]{6}$/i.test(value))return value;
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const context=canvas.getContext('2d');context.fillStyle=value;context.fillRect(0,0,1,1);const rgba=context.getImageData(0,0,1,1).data;canvas.width=canvas.height=0;if(rgba[3]!==255)throw Error('Use an opaque color for '+name+'.');return '#'+[...rgba.slice(0,3)].map(v=>v.toString(16).padStart(2,'0')).join('');
   }
-  async function variants(files, colors, archive = false, overrides = {}, progress = () => {}) {
+  async function variants(files, colors, archive = false, overrides = {}, progress = () => {}, selection = {mode:'auto',background:'preserve'}) {
     checkFiles(files);
     if(!colors.length||colors.length>32||files.length*colors.length>320)throw Error('Select 1 to 32 colors, up to 320 variants.');
-    colors.forEach(name=>{if(!safeName(name))throw Error('Invalid color name.');colorValue(name,overrides);});
+    const targets=colors.map(name=>{if(!safeName(name))throw Error('Invalid color name.');return {name,hex:colorValue(name,overrides)};});
     const outputFiles=[],occupied=new Set();let total=0;
     for(const file of files){
       if(!/\.(png|jpe?g|webp)$/i.test(file.name))throw Error('Variants supports PNG, JPEG and WebP images.');
-      const url=URL.createObjectURL(file),image=new Image();
-      try{
-        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Cannot decode '+file.name));image.src=url;});
-        if(!image.naturalWidth||image.naturalWidth*image.naturalHeight>16000000)throw Error('Use images of at most 16 megapixels.');
-        const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext('2d');
-        try{for(const color of colors){
-          ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
-          ctx.globalCompositeOperation='source-in';ctx.fillStyle=colorValue(color,overrides);ctx.fillRect(0,0,canvas.width,canvas.height);
-          const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Could not create PNG variant.');
-          total+=blob.size;if(total>32*1024*1024)throw Error('Variant output exceeds 32 MiB. Choose fewer images/colors.');
-          const stem=file.name.replace(/\.[^.]+$/,'');let name=stem+' '+color+'.png',n=2;
-          if(!safeName(name))throw Error('Image filename is too long for variants.');
-          while(occupied.has(color+'/'+name))name=stem+' '+color+'_'+n+++'.png';
-          occupied.add(color+'/'+name);outputFiles.push({path:color+'/'+name,data:base64(new Uint8Array(await blob.arrayBuffer()))});progress(outputFiles.length,files.length*colors.length);
-        }}finally{canvas.width=canvas.height=0;}
-      }finally{URL.revokeObjectURL(url);image.src='';}
+      let colorIndex=0;
+      try{for await(const generated of generateVariants(file,targets,selection)){
+        const color=colors[colorIndex++];total+=generated.size;if(total>32*1024*1024)throw Error('Variant output exceeds 32 MiB. Choose fewer images/colors.');
+        const stem=file.name.replace(/\.[^.]+$/,'');let name=stem+' '+color+'.png',n=2;
+        if(!safeName(name))throw Error('Image filename is too long for variants.');
+        while(occupied.has(color+'/'+name))name=stem+' '+color+'_'+n+++'.png';
+        occupied.add(color+'/'+name);outputFiles.push({path:color+'/'+name,data:base64(new Uint8Array(await generated.arrayBuffer()))});progress(outputFiles.length,files.length*colors.length);
+      }}catch(error){throw Error(file.name+': '+error.message+' Select Dark ink, Light ink or Match source color if Auto cannot identify the artwork.');}
     }
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'variants',outputFiles},archive);
   }
