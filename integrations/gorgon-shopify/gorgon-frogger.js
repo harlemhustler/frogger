@@ -8,12 +8,12 @@
   const parse = value => value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
   for (const scene of document.querySelectorAll('[data-scene="frogger"]')) {
     const panels = [...scene.querySelectorAll('.gorgon-frogger')];
-    const newStep = () => ({operation:'sort',  colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSelectedColors), custom:[], swatches:{}, source:null, destination:null, originals:null, inputBranch:'', result:null, originalsResult:null, completed:false, preview:null, slide:0});
+    const newStep = () => ({operation:'sort', progress:0, phase:'Ready', variantInitialized:false, colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSelectedColors), custom:[], swatches:{}, source:null, destination:null, originals:null, inputBranch:'', result:null, originalsResult:null, completed:false, preview:null, slide:0});
     const steps = [newStep()];
     let active=0, running=false, message='', sourceRevision=0;
     const find=(panel, selector)=>panel.querySelector(selector);
     const sourceFor=index=>index ? (steps[index].inputBranch==='originals'?steps[index-1].originals:steps[index-1].destination) : steps[0].source;
-    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
+    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;steps[i].progress=0;steps[i].phase='Ready';for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
     const colorsFor=step=>step.colors.filter(color=>step.selected.has(color));
     const criteria=step=>{
       const names=[...(step.colorEnabled?step.colors.filter(color=>step.selected.has(color)):[]),...(step.customEnabled?step.custom:[])];
@@ -53,8 +53,13 @@
       return location;
     }
     function syncDefaults(){for(let i=0;i<steps.length;i++){const step=steps[i];if(step.operation!=='duplicate')continue;const source=sourceFor(i);if(!step.destination||step.destination.current)step.destination=currentLocation(source,step.destination,'Source');if(!step.originals||step.originals.current)step.originals=currentLocation(source,step.originals);}}
+    function renderProgress(){
+      const percent=Math.round(100*steps.reduce((sum,step)=>sum+(step.completed?1:step.progress||0),0)/steps.length),done=steps.filter(step=>step.completed).length;
+      const currentIndex=steps.findIndex(step=>!step.completed),current=currentIndex>=0?steps[currentIndex]:null;
+      for(const panel of panels){const host=find(panel,'[data-frogger-chain-progress]');if(!host)continue;host.hidden=steps.length<2&&!running&&!steps.some(step=>step.completed||step.progress>0);find(host,'[data-frogger-progress-heading]').textContent=steps.length>1?'Chain progress':'Operation progress';find(host,'[data-frogger-progress-percent]').textContent=percent+'%';const bar=find(host,'[role=progressbar]');bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',done+' of '+steps.length+' links complete. '+(current?.phase||'Complete'));find(host,'[data-frogger-progress-fill]').style.width=percent+'%';find(host,'[data-frogger-progress-phase]').textContent=current?'Link '+(currentIndex+1)+' / '+steps.length+' · '+labels[current.operation]+' · '+current.phase:'All '+steps.length+' links complete';const markers=find(host,'[data-frogger-progress-checkpoints]');markers.replaceChildren(...steps.map((step,index)=>{const item=document.createElement('li'),diamond=document.createElement('span'),number=document.createElement('b');item.style.left=((index+1)/steps.length*100)+'%';item.className=step.completed?'is-complete':running&&index===currentIndex?'is-current':'';item.setAttribute('aria-label','Link '+(index+1)+' '+labels[step.operation]+': '+(step.completed?'complete':step.phase));item.title='Link '+(index+1)+' · '+labels[step.operation];diamond.className='frogger-progress-diamond';number.textContent=step.completed?'✓':String(index+1);diamond.append(number);item.append(diamond);return item;}));}
+    }
     function render() {
-      syncDefaults();const step=steps[active];
+      syncDefaults();renderProgress();const step=steps[active];
       for(const panel of panels){
         find(panel,'[data-frogger-operation]').value=step.operation;
         find(panel,'[data-frogger-criteria]').hidden=false;
@@ -72,8 +77,9 @@
             input.type='checkbox';input.dataset.froggerColor=color;text.textContent=color;label.append(input,text);if(step.operation==='variants'){const swatch=document.createElement('input');swatch.type='color';swatch.dataset.froggerSwatch=color;swatch.setAttribute('aria-label',color+' color value');const value=step.swatches[color]||window.GorgonFroggerDrive.palette[color];swatch.value=value||'#808080';if(!value){const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.fillStyle=color;if(/^#[0-9a-f]{6}$/i.test(ctx.fillStyle))swatch.value=ctx.fillStyle;}label.append(swatch);}return label;
           }));
         }
-        for(const input of grid.querySelectorAll('input')){if(input.type==='checkbox')input.checked=step.selected.has(input.dataset.froggerColor);else if(step.swatches[input.dataset.froggerSwatch])input.value=step.swatches[input.dataset.froggerSwatch];input.disabled=running;}
+        for(const input of grid.querySelectorAll('input')){if(input.type==='checkbox'){input.checked=step.selected.has(input.dataset.froggerColor);input.closest('label').classList.toggle('is-selected',input.checked);}else if(step.swatches[input.dataset.froggerSwatch])input.value=step.swatches[input.dataset.froggerSwatch];input.disabled=running;}
         find(panel,'[data-frogger-sort-color]').open=step.colorOpen;
+        const selectedCount=colorsFor(step).length,defaultsSelected=selectedCount===16&&defaultSelectedColors.every(color=>step.selected.has(color));find(panel,'[data-frogger-sort-color] summary').textContent=step.operation==='variants'&&defaultsSelected?'16 default colors selected':selectedCount+' colors selected';
         find(panel,'[data-frogger-sort-custom]').open=step.customOpen;
         find(panel,'[data-frogger-enable-color]').checked=step.colorEnabled;
         find(panel,'[data-frogger-enable-custom]').checked=step.customEnabled;
@@ -139,6 +145,7 @@
       field.innerHTML='<legend>Sort By</legend><div class="frogger-sort-dropdowns"><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-color>Color</label><details data-frogger-sort-color><summary>Choose colors</summary><div data-frogger-color-list></div><div class="frogger-add-color"><input data-frogger-new-color aria-label="Missing color" placeholder="Add a missing color" maxlength="80"><button type="button" data-frogger-add-color>Add color</button></div></details></section><section class="frogger-sort-option"><label class="frogger-category"><input type="checkbox" data-frogger-enable-custom>Custom</label><details data-frogger-sort-custom><summary>Choose keywords</summary><form class="frogger-keyword-entry"><input data-frogger-custom-keywords aria-label="Custom keyword" placeholder="Enter a keyword or phrase" maxlength="80"><button type="submit" data-frogger-add-keyword>Add</button></form><ul data-frogger-keyword-list aria-label="Added keywords"></ul><small>Added keywords appear below. Enable Custom to include them in sorting.</small></details></section></div><p data-frogger-criteria-status role="status"></p>';
       const run=find(panel,'[data-frogger-run]'), chain=find(panel,'[data-frogger-chain]');
       const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain,find(panel,'[data-frogger-download]'));
+      const progressHost=document.createElement('section');progressHost.dataset.froggerChainProgress='';progressHost.className='frogger-chain-progress';progressHost.hidden=true;progressHost.innerHTML='<div class="frogger-progress-heading"><span data-frogger-progress-heading>Chain progress</span><strong data-frogger-progress-percent>0%</strong></div><div class="frogger-progress-rail"><div class="frogger-progress-track" role="progressbar" aria-label="Chain progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div data-frogger-progress-fill></div></div><ol data-frogger-progress-checkpoints aria-label="Chain checkpoints"></ol></div><small data-frogger-progress-phase></small>';actions.before(progressHost);
       const deviceWarning=document.createElement('p');deviceWarning.dataset.froggerDeviceWarning='';deviceWarning.setAttribute('role','note');deviceWarning.hidden=true;actions.after(deviceWarning);
       const picker=find(panel,'[data-frogger-picker]');let pending=null;
       picker.addEventListener('change',async()=>{
@@ -164,7 +171,7 @@
         if(event.target.hasAttribute('data-frogger-swatch')){steps[active].swatches[event.target.dataset.froggerSwatch]=event.target.value;render();}
         if(event.target.hasAttribute('data-frogger-color')){const step=steps[active],color=event.target.dataset.froggerColor;event.target.checked?step.selected.add(color):step.selected.delete(color);message='';render();}
         for(const category of ['color','custom'])if(event.target.hasAttribute('data-frogger-enable-'+category)){steps[active][category+'Enabled']=event.target.checked;message='';render();}
-        if(event.target.hasAttribute('data-frogger-operation')){if(event.target.value!=='duplicate'&&steps[active].destination?.current){release(steps[active].destination);steps[active].destination=null;}steps[active].operation=event.target.value;render();}
+        if(event.target.hasAttribute('data-frogger-operation')){if(event.target.value!=='duplicate'&&steps[active].destination?.current){release(steps[active].destination);steps[active].destination=null;}steps[active].operation=event.target.value;if(event.target.value==='variants'){const variant=steps[active];if(!variant.variantInitialized){variant.selected=new Set(defaultSelectedColors);variant.variantInitialized=true;}variant.colorEnabled=true;variant.colorOpen=true;}render();}
       });
       panel.addEventListener('click',async event=>{
         const button=event.target.closest('button');if(!button||button.disabled)return;
@@ -183,9 +190,9 @@
           const key=button.dataset.froggerFolder;
           try{
             if(key==='source'){
-              const choice=await window.GorgonFroggerDrive.chooseSource((mode)=>{pending=index;picker.value='';if(mode==='zip'){picker.removeAttribute('webkitdirectory');picker.accept='.zip,application/zip';}else if(step.operation==='variants'){picker.removeAttribute('webkitdirectory');picker.removeAttribute('accept');}else{picker.setAttribute('webkitdirectory','');picker.removeAttribute('accept');}picker.multiple=true;picker.click();});
+              const choice=await window.GorgonFroggerDrive.chooseSource((mode)=>{pending=index;picker.value='';if(mode==='zip'){picker.removeAttribute('webkitdirectory');picker.accept='.zip,application/zip';}else if(step.operation==='variants'){picker.removeAttribute('webkitdirectory');picker.accept='image/png,image/jpeg,image/webp';}else{picker.setAttribute('webkitdirectory','');picker.removeAttribute('accept');}picker.multiple=true;picker.click();},{imagesOnly:step.operation==='variants'});
               if(choice?.native)await loadSource(index,choice);
-              if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source',{files:step.operation==='variants'});if(folder)await loadSource(index,folder);}
+              if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source',{files:step.operation==='variants',imagesOnly:step.operation==='variants'});if(folder)await loadSource(index,folder);}
             }else{
               let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true,currentLabel:key==='destination'?'Source':'Current'}:null);
               if(folder?.provider==='current')folder=currentLocation(sourceFor(index),null,key==='destination'?'Source':'Current');
@@ -206,27 +213,27 @@
               const maxFiles=i?320:20,maxBytes=(i?32:8)*1024*1024;
               if(!files.length||files.length>maxFiles||files.reduce((sum,file)=>sum+file.size,0)>maxBytes)throw Error('Operation '+(i+1)+': source is empty or exceeds '+maxFiles+' files / '+(i?32:8)+' MiB.');
               if(current.operation==='duplicate'&&!current.originals.current&&source.drive&&!current.originals.drive)throw Error('Choose a Drive Originals Destination to move Drive originals.');
-              message='Operation '+(i+1)+' / '+steps.length+': '+labels[current.operation]+'…';render();
-              if(!current.result){
-                const supported=files.filter(file=>/.(png|jpe?g|webp)$/i.test(file.name));
-                if(['sort','variants'].includes(current.operation)&&supported.length!==files.length)throw Error('Sort and Variants support images only. Choose PNG, JPEG or WebP files.');
-                current.result=current.operation==='sort'?await window.GorgonFroggerDrive.sort(files,criteria(current),!!current.destination.export):current.operation==='variants'?await window.GorgonFroggerDrive.variants(files,colorsFor(current),!!current.destination.export,current.swatches):await window.GorgonFroggerDrive.duplicate(files,current.operation==='duplicate'?criteria(current):[],!!current.destination.export);
-                if(current.operation==='duplicate'){current.result.flat=true;current.originalsResult=await window.GorgonFroggerDrive.duplicate(files,criteria(current),!!current.originals.export&&!current.originals.current,true);current.originalsResult.flat=true;}
-              }
+              current.phase='Processing';current.progress=Math.max(current.progress||0,current.result?0.3:0);message='Operation '+(i+1)+' / '+steps.length+': '+labels[current.operation]+'…';render();
+              const processed=(done,total)=>{current.progress=Math.max(current.progress||0,(current.operation==='duplicate'?0.3:0.5)*done/Math.max(1,total));renderProgress();};
+              if(!current.result){current.result=current.operation==='sort'?await window.GorgonFroggerDrive.sort(files,criteria(current),!!current.destination.export,processed):current.operation==='variants'?await window.GorgonFroggerDrive.variants(files,colorsFor(current),!!current.destination.export,current.swatches,processed):await window.GorgonFroggerDrive.duplicate(files,criteria(current),!!current.destination.export,false,processed);if(current.operation==='duplicate')current.result.flat=true;}
+              if(current.operation==='duplicate'&&!current.originalsResult){current.originalsResult=await window.GorgonFroggerDrive.duplicate(files,criteria(current),!!current.originals.export&&!current.originals.current,true,(done,total)=>{current.progress=Math.max(current.progress||0,0.3+0.2*done/Math.max(1,total));renderProgress();});current.originalsResult.flat=true;}
+              current.progress=Math.max(current.progress||0,0.5);let savedOutputs=0;const outputCount=1+(current.originalsResult&&!current.originals.current?1:0);
               const saveOutput=async(result,destination,label)=>{
-                const progress=(done,total)=>{message='Operation '+(i+1)+' / '+steps.length+': '+label+' saved '+done+' / '+total;render();};
+                current.phase='Saving '+label;renderProgress();
+                const progress=(done,total)=>{current.progress=Math.max(current.progress||0,0.5+0.45*(savedOutputs+done/Math.max(1,total))/outputCount);renderProgress();message='Operation '+(i+1)+' / '+steps.length+': '+label+' saved '+done+' / '+total;render();};
                 if(destination.drive)await window.GorgonFroggerDrive.save(result,destination,progress);else await window.GorgonFroggerDrive.saveDevice(result,destination,progress);
-                release(destination);destination.files=outputFiles(result,destination);destination.entries=entriesFor(destination.files);
-                if(destination.export){current.preview=destination===current.originals?'originals':'destination';message='Waiting for device destination confirmation.';render();await window.GorgonFroggerDrive.confirmDeviceSave(destination,'Operation '+(i+1)+' — '+label);}
+                current.progress=Math.max(current.progress||0,0.5+0.45*(savedOutputs+1)/outputCount);renderProgress();release(destination);destination.files=outputFiles(result,destination);destination.entries=entriesFor(destination.files);
+                if(destination.export){current.preview=destination===current.originals?'originals':'destination';current.phase='Waiting for Device save confirmation';message='Waiting for device destination confirmation.';render();await window.GorgonFroggerDrive.confirmDeviceSave(destination,'Operation '+(i+1)+' — '+label);}
+                savedOutputs++;
               };
               // Copy every matching file successfully before any original is moved.
               await saveOutput(current.result,current.destination,current.operation==='duplicate'?'Duplicates':'Output');
               if(current.originalsResult){if(!current.originals.current)await saveOutput(current.originalsResult,current.originals,'Originals');else{release(current.originals);current.originals.files=outputFiles(current.originalsResult,current.originals);current.originals.entries=entriesFor(current.originals.files);}}
-              current.completed=true;current.preview='destination';
+              current.completed=true;current.progress=1;current.phase='Complete';current.preview='destination';renderProgress();
             }
             message=steps.some(step=>step.destination.export||!step.originals?.current&&step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
             completedRun=true;
-          }catch(error){message=error.message;}finally{running=false;}
+          }catch(error){steps[active].phase=error.name==='AbortError'?'Paused — confirm Device save to resume':'Stopped: '+error.message;message=error.message;}finally{running=false;renderProgress();}
           if(completedRun){render();const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Frogger completion');const title=document.createElement('h2'),body=document.createElement('p'),done=document.createElement('button');title.textContent=steps.length>1?'Chain complete':'Operation complete';body.textContent=steps.length>1?'All '+steps.length+' operations finished. Your outputs are ready.':'Your operation finished. Output is ready.';done.type='button';done.textContent='Done';done.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove());dialog.append(title,body,done);document.body.append(dialog);dialog.showModal();}
         }
         render();
