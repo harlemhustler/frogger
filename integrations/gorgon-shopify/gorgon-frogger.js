@@ -46,7 +46,7 @@
     function currentLocation(source,previous,label='Current'){
       if(previous?.current&&previous.baseSource===source){previous.name=label;return previous;}
       const location={current:true,baseSource:source,name:label,path:source?.path||'Originals location',files:[],entries:[]};
-      if(source?.drive)Object.assign(location,{drive:true,id:source.id});
+      if(source?.drive){Object.assign(location,{drive:true,id:source.driveFile?source.parents?.[0]:source.id});if(source.driveFile)location.path=source.path?.split(' / ').slice(0,-1).join(' / ')||'Source folder';}
       else if(source?.native)Object.assign(location,{device:true,native:true,id:source.id});
       else if(source?.handle)Object.assign(location,{device:true,handle:source.handle});
       else Object.assign(location,{device:true,export:true});
@@ -100,7 +100,7 @@
         for(const tab of panel.querySelectorAll('[data-frogger-step]')){
           const index=Number(tab.dataset.froggerStep);tab.disabled=running||index>=steps.length;tab.setAttribute('aria-pressed',String(index===active));tab.textContent=(index+1)+'. '+(steps[index]?labels[steps[index].operation]||'Operation':'Operation');
         }
-        const run=find(panel,'[data-frogger-run]');run.disabled=running||!ready();run.title=runBlocker();run.textContent=running?'Working…':steps.length>1?'Run Chain':'Run '+labels[step.operation];
+        const run=find(panel,'[data-frogger-run]');run.disabled=running||!ready()||steps.every(step=>step.completed);run.title=steps.every(step=>step.completed)?'Complete. Change the source or criteria to run again.':runBlocker();run.textContent=running?'Working…':steps.length>1?'Run Chain':'Run '+labels[step.operation];
         const chain=find(panel,'[data-frogger-chain]');chain.hidden=false;chain.disabled=running||active!==steps.length-1||steps.length>=4||!realDestination(step.destination)||step.operation==='duplicate'&&!realDestination(step.originals)||!valid(step);
         for(const input of panel.querySelectorAll('[data-frogger-custom-keywords],[data-frogger-add-keyword],[data-frogger-enable-color],[data-frogger-enable-custom],[data-frogger-new-color],[data-frogger-add-color],[data-frogger-operation]'))input.disabled=running;
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:step.preview==='originals'?step.originals:null;
@@ -125,7 +125,8 @@
       const revision=++sourceRevision;
       setFolder(index,'source',{...folder,loading:true});
       try{
-        const files=await (folder.native?window.GorgonFroggerDrive.readFolder(folder,true):window.GorgonFroggerDrive.readSource(folder,true));
+        let files=await (folder.native?window.GorgonFroggerDrive.readFolder(folder,true):window.GorgonFroggerDrive.readSource(folder,true));
+        if(files.some(file=>/\.zip$/i.test(file.name)))files=await window.GorgonFroggerZip.expand(files);
         if(revision!==sourceRevision)return;
         setFolder(index,'source',folder,files);
       }catch(error){if(revision===sourceRevision){steps[index].source.loading=false;steps[index].source.error=error.message;message=error.message;render();}}
@@ -140,11 +141,12 @@
       const actions=document.createElement('div');actions.className='frogger-execution-actions';run.before(actions);actions.append(run,chain,find(panel,'[data-frogger-download]'));
       const deviceWarning=document.createElement('p');deviceWarning.dataset.froggerDeviceWarning='';deviceWarning.setAttribute('role','note');deviceWarning.hidden=true;actions.after(deviceWarning);
       const picker=find(panel,'[data-frogger-picker]');let pending=null;
-      picker.addEventListener('change',()=>{
-        if(pending===null)return;const files=[...picker.files];
-        if(files.length>20||files.reduce((n,f)=>n+f.size,0)>8*1024*1024){message='Choose up to 20 images totaling at most 8 MiB.';pending=null;render();return;}
-        if(files.length){const name=files[0].webkitRelativePath?.split('/')[0]||'Device images';sourceRevision++;setFolder(pending,'source',{name,path:'Device / '+name,device:true},files);}
-        pending=null;
+      picker.addEventListener('change',async()=>{
+        if(pending===null)return;const index=pending;pending=null;let files=[...picker.files];if(!files.length)return;
+        const revision=++sourceRevision,name=files[0].webkitRelativePath?.split('/')[0]||files.length===1&&files[0].name||'Device files',folder={name,path:'Device / '+name,device:true};
+        setFolder(index,'source',{...folder,loading:true});
+        try{if(files.length>20||files.reduce((n,file)=>n+file.size,0)>8*1024*1024)throw Error('Choose up to 20 files totaling at most 8 MiB.');if(files.some(file=>/\.zip$/i.test(file.name)))files=await window.GorgonFroggerZip.expand(files);if(revision===sourceRevision)setFolder(index,'source',folder,files);}
+        catch(error){if(revision===sourceRevision){steps[index].source.loading=false;steps[index].source.error=error.message;message=error.message;render();}}
       });
       for(const category of ['color','custom'])find(panel,'[data-frogger-sort-'+category+'] summary').addEventListener('click',event=>{
         event.preventDefault();if(running)return;steps[active][category+'Open']=!steps[active][category+'Open'];render();
@@ -181,9 +183,9 @@
           const key=button.dataset.froggerFolder;
           try{
             if(key==='source'){
-              const choice=await window.GorgonFroggerDrive.chooseSource(()=>{pending=index;picker.value='';if(step.operation==='variants'){picker.removeAttribute('webkitdirectory');picker.accept='image/png,image/jpeg,image/webp';}else{picker.setAttribute('webkitdirectory','');picker.removeAttribute('accept');}picker.multiple=true;picker.click();});
+              const choice=await window.GorgonFroggerDrive.chooseSource((mode)=>{pending=index;picker.value='';if(mode==='zip'){picker.removeAttribute('webkitdirectory');picker.accept='.zip,application/zip';}else if(step.operation==='variants'){picker.removeAttribute('webkitdirectory');picker.removeAttribute('accept');}else{picker.setAttribute('webkitdirectory','');picker.removeAttribute('accept');}picker.multiple=true;picker.click();});
               if(choice?.native)await loadSource(index,choice);
-              if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source');if(folder)await loadSource(index,folder);}
+              if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source',{files:step.operation==='variants'});if(folder)await loadSource(index,folder);}
             }else{
               let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true,currentLabel:key==='destination'?'Source':'Current'}:null);
               if(folder?.provider==='current')folder=currentLocation(sourceFor(index),null,key==='destination'?'Source':'Current');
@@ -193,12 +195,14 @@
             }
           }catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}
         }else if(button.hasAttribute('data-frogger-run')){
-          running=true;render();
+          if(steps.every(step=>step.completed))return;let completedRun=false;running=true;render();
           try{
             if(!ready())throw Error(runBlocker());
             for(let i=0;i<steps.length;i++){
               active=i;const current=steps[i],source=sourceFor(i);if(current.completed)continue;
-              const files=i===0?source.files:(source?.files||[]);
+              const rawFiles=i===0?source.files:(source?.files||[]);
+              const files=rawFiles.filter(file=>current.operation==='duplicate'?!/\.txt$/i.test(file.name)&&file.type!=='text/plain':/\.(png|jpe?g|webp)$/i.test(file.name));
+              if(!files.length)throw Error('No supported output files. Text files are excluded; Sort and Variants require PNG, JPEG or WebP images.');
               const maxFiles=i?320:20,maxBytes=(i?32:8)*1024*1024;
               if(!files.length||files.length>maxFiles||files.reduce((sum,file)=>sum+file.size,0)>maxBytes)throw Error('Operation '+(i+1)+': source is empty or exceeds '+maxFiles+' files / '+(i?32:8)+' MiB.');
               if(current.operation==='duplicate'&&!current.originals.current&&source.drive&&!current.originals.drive)throw Error('Choose a Drive Originals Destination to move Drive originals.');
@@ -221,7 +225,9 @@
               current.completed=true;current.preview='destination';
             }
             message=steps.some(step=>step.destination.export||!step.originals?.current&&step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            completedRun=true;
           }catch(error){message=error.message;}finally{running=false;}
+          if(completedRun){render();const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Frogger completion');const title=document.createElement('h2'),body=document.createElement('p'),done=document.createElement('button');title.textContent=steps.length>1?'Chain complete':'Operation complete';body.textContent=steps.length>1?'All '+steps.length+' operations finished. Your outputs are ready.':'Your operation finished. Output is ready.';done.type='button';done.textContent='Done';done.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove());dialog.append(title,body,done);document.body.append(dialog);dialog.showModal();}
         }
         render();
       });

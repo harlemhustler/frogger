@@ -99,6 +99,7 @@ markup=markup.replace(/{% for step in \(1\.\.4\) %}[\s\S]*?{% endfor %}/,Array.f
   await page.screenshot({path:captures+'/frogger-dec4-'+width+'.png',fullPage:true});
   await page.locator('[data-frogger-run]').click();
   await page.waitForFunction(()=>document.querySelector('[data-frogger-folder-status]').textContent.includes('Completed 2 operations'),{timeout:10000});
+  await page.getByRole('button',{name:'Done',exact:true}).click();
   const result=await page.evaluate(()=>({events:window.events,files:window.items.filter(i=>i.id.startsWith('f')),folders:window.items.filter(i=>i.mimeType==='application/vnd.google-apps.folder')}));
   const firstCreate=result.events.findIndex(e=>e.startsWith('create:'));
   assert.ok(result.events.indexOf('move:f1:navy')<firstCreate,'Existing Navy folder receives original before any new folder');

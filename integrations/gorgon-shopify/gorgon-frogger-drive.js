@@ -105,13 +105,13 @@
       client.requestAccessToken({prompt: 'select_account'});
     });
   }
-  function chooseFolder(kind = 'destination') {
+  function chooseFolder(kind = 'destination', options = {}) {
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
-      dialog.setAttribute('aria-label', 'Choose Google Drive ' + kind + ' folder');
+      dialog.setAttribute('aria-label','Choose Google Drive '+kind+(options.files?' file':' folder'));
       dialog.className = 'frogger-browser';
       const title = document.createElement('h2');
-      title.textContent = kind === 'source' ? 'Source folder' : 'Destination folder';
+      title.textContent = options.files?'Source file':kind === 'source' ? 'Source folder' : 'Destination folder';
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       status.className = 'frogger-browser-status';
@@ -130,7 +130,9 @@
         element.addEventListener('click', action);
         return element;
       }
-      let current, stack = [], busy = false, revision = 0, lastCollection=null;
+      let current, selectedFile=null, stack = [], busy = false, revision = 0, lastCollection=null;
+      const imageFile=item=>!isFolder(item)&&item.mimeType!==shortcutType;
+      const visibleFilter=options.files?"(mimeType != 'application/vnd.google-apps.folder' or "+folderFilter+')':folderFilter;
       let sortOrder='name';
       const navigation = document.createElement('div');
       navigation.className = 'frogger-browser-nav';
@@ -138,27 +140,27 @@
       search.className = 'frogger-browser-search';
       const query = document.createElement('input');
       query.type = 'search';
-      query.placeholder = 'Search all Drive folders';
-      query.setAttribute('aria-label', 'Search all Drive folders');
+      query.placeholder = options.files?'Search Drive files and folders':'Search all Drive folders';
+      query.setAttribute('aria-label',options.files?'Search Drive files and folders':'Search all Drive folders');
 
       const searchButton = button('Search', () => {});
       searchButton.type = 'submit';
       search.append(query, searchButton);
       function showRows(children) {
-        rows.replaceChildren(...children.filter(isFolder).map(child => button(child.name, () => browse(child))));
+        rows.replaceChildren(...children.filter(item=>isFolder(item)||options.files&&imageFile(item)).map(child=>button(child.name,async()=>{if(isFolder(child))return browse(child);busy=true;use.disabled=true;try{const path=await folderPath(child);selectedFile={...child,drive:true,driveFile:true,path};status.textContent='Selected file: '+child.name;use.disabled=false;}catch(error){status.textContent=error.message;}finally{busy=false;}})));
       }
       async function collection(label, filter, order = sortOrder) {
         lastCollection={label,filter};
         const version = ++revision;
         busy = true;
-        current = null;up.disabled=true;newFolder.disabled=true;
+        current = null;selectedFile=null;up.disabled=true;newFolder.disabled=true;
         stack = [];
         use.disabled = true;
         location.textContent = label;
         status.textContent = 'Loading folders…';
         rows.replaceChildren();
         try {
-          const children = (await list(folderFilter + (filter ? ' and ' + filter : ''), order)).filter(isFolder);
+          const children = (await list(visibleFilter + (filter ? ' and ' + filter : ''), order)).filter(item=>isFolder(item)||options.files&&imageFile(item));
           if (version !== revision || !dialog.open) return;
           showRows(children);
           status.textContent = children.length ? children.length+' folders. Scroll the list to see all folders.' : 'No folders found here.';
@@ -202,8 +204,8 @@
         }catch(error){if(dialog.open){status.textContent=error.message;use.disabled=kind==='destination'&&current?.capabilities?.canAddChildren!==true;}}finally{busy=false;create.disabled=false;}
       });navigation.append(up,refresh,newFolder,sort,createForm);
 
-      const use = button('Select Folder', () => {
-        if (!busy && current) { resolve(current); dialog.close(); }
+      const use = button(options.files?'Select File':'Select Folder', () => {
+        if(!busy&&(options.files?selectedFile:current)){resolve(options.files?selectedFile:current);dialog.close();}
       });
       use.disabled = true;
       const cancel = button('Cancel', () => dialog.close());
@@ -212,14 +214,14 @@
         const version = ++revision;
         busy = true;
         use.disabled = true;
-        status.textContent = 'Loading folders…';newFolder.disabled=true;
+        status.textContent = options.files?'Loading files and folders…':'Loading folders…';newFolder.disabled=true;selectedFile=null;
         try {
           const target=folder.shortcutDetails?.targetId||folder.id;
           const info = await request('/files/' + encodeURIComponent(target) +
             '?fields=id,name,mimeType,parents,capabilities(canAddChildren)&supportsAllDrives=true');
           metadata.set(info.id,info);if(folder.id==='root')driveRootId=info.id;
           if (info.mimeType !== folderType) throw Error('Select a Drive folder.');
-          const children = (await list("'" + quote(info.id) + "' in parents and "+folderFilter,sortOrder)).filter(isFolder);
+          const children = (await list("'" + quote(info.id) + "' in parents and "+visibleFilter,sortOrder)).filter(item=>isFolder(item)||options.files&&imageFile(item));
           const displayPath=await folderPath(info);
           if (version !== revision || !dialog.open) return;
           if (remember && current) stack.push(current);
@@ -232,8 +234,8 @@
             })));
           showRows(children);
           status.textContent = children.length ? children.length+' folders. Scroll the list, open a subfolder, or select this folder.' : 'This folder has no subfolders. You can select it.';
-          use.disabled = kind === 'destination' && info.capabilities?.canAddChildren !== true;
-          if (use.disabled) status.textContent = 'You can view this folder, but cannot add files to it.';up.disabled=!info.parents?.length;newFolder.disabled=info.capabilities?.canAddChildren!==true;
+          use.disabled = options.files||kind === 'destination' && info.capabilities?.canAddChildren !== true;
+          if(options.files)status.textContent='Open a folder, then select a file.';else if (use.disabled) status.textContent = 'You can view this folder, but cannot add files to it.';up.disabled=!info.parents?.length;newFolder.disabled=info.capabilities?.canAddChildren!==true;
         } catch (error) {
           status.textContent = error.message;
           use.disabled = true;
@@ -258,7 +260,7 @@
         }
       }
     }
-    await walk(folder.id);
+    if(folder.driveFile)images.push({...folder,parent:folder.parents?.[0]});else await walk(folder.id);
     if(!images.length)throw Error(allFiles?'This source folder contains no files.':'This source folder contains no supported images.');
     const files=[];let total=0;
     for(const image of images){
@@ -392,7 +394,7 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       let googleButton;
-      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device', 'Google Drive', 'Cancel']) {
+      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'?['ZIP file']:[]),'Google Drive','Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
@@ -401,6 +403,7 @@
         button.addEventListener('click', async () => {
           try {
             if(options?.allowCurrent&&label===(options.currentLabel||'Current')){resolve({provider:'current'});dialog.close();return;}
+            if(label==='ZIP file'){onDevice?.('zip');resolve({provider:'device'});dialog.close();return;}
             if (label === 'Device') {
               if (window.FroggerNative) {
                 const folder = await window.FroggerNative.chooseDirectory({mode:kind});
@@ -589,7 +592,7 @@
       if(!safeName(file.name))throw Error('Unsupported filename: '+file.name);
       const folder=originals?'Originals':'Duplicates';let name=file.name,n=2;const dot=file.name.lastIndexOf('.'),cut=dot>0?dot:file.name.length;
       while(occupied.has(name))name=file.name.slice(0,cut)+'_'+n+++file.name.slice(cut);
-      occupied.add(name);outputFiles.push({path:folder+'/'+name,originalParent:file.froggerSource?.parent,data:base64(new Uint8Array(await file.arrayBuffer())),...(originals&&file.froggerSource?{source:file.froggerSource}:{})});
+      occupied.add(name);outputFiles.push({path:folder+'/'+name,originalParent:file.froggerSource?.parent||file.froggerOriginalParent,data:base64(new Uint8Array(await file.arrayBuffer())),...(originals&&file.froggerSource?{source:file.froggerSource}:{})});
     }
     if(!outputFiles.length)throw Error('No files match the keywords. Nothing was copied or moved.');
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:originals?'originals':'duplicates',forceCopy:!originals,outputFiles},archive);
