@@ -67,7 +67,7 @@
         const folder=step.preview==='source'?source:step.preview==='destination'?step.destination:null;
         const entries=folder?.entries||[];step.slide=Math.min(step.slide,Math.max(0,entries.length-1));
         const title=find(panel,'[data-frogger-folder-title]');title.textContent=folder?.name||'Folder contents';if(folder?.path){const path=document.createElement('small');path.textContent=folder.path;title.append(path);title.title=folder.path;}else title.title='';
-        find(panel,'[data-frogger-folder-status]').textContent=message|| (source?.loading?'Loading source images…':!source?'Choose a source folder.':!step.destination?'Choose a destination folder.':!valid(step)?'Choose your sort criteria.':'Ready.');
+        find(panel,'[data-frogger-folder-status]').textContent=message|| (source?.loading?'Loading source images…':!source?'Choose a source folder.':!step.destination?'Choose a destination folder.':!valid(step)?'Choose your sort criteria.':step.destination.export&&!step.destination.exportFile?'Run Sort, then Choose Destination → Device → Save to Files to choose the output folder.':'Ready.');
         const slide=find(panel,'[data-frogger-slide]'),entry=entries[step.slide];slide.replaceChildren();if(entry){if(entry.previewUrl){const image=document.createElement('img');image.src=entry.previewUrl;image.alt=entry.name;image.onerror=()=>{image.hidden=true;};slide.append(image);}const caption=document.createElement('span');caption.textContent=entry.name;slide.append(caption);}
         find(panel,'[data-frogger-position]').textContent=entries.length?(step.slide+1)+' / '+entries.length:'0 / 0';
         find(panel,'[data-frogger-slide-by="-1"]').disabled=step.slide===0;find(panel,'[data-frogger-slide-by="1"]').disabled=step.slide+1>=entries.length;
@@ -136,11 +136,12 @@
               if(choice?.native)await loadSource(index,choice);
               if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source');if(folder)await loadSource(index,folder);}
             }else{
-              let folder=await window.GorgonFroggerDrive.chooseDestination();
+              let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step.destination);
+              if(folder?.provider==='device-save'){const saved=await folder.saving;message=saved.method==='share'?'Files save sheet opened. Sorted results remain available here.':'ZIP download started. Open it in Files to extract the sorted folders.';folder=null;}
               if(folder?.provider==='drive')folder=await window.GorgonFroggerDrive.chooseFolder('destination');
               if(folder&&realDestination(folder))setFolder(index,key,folder);
             }
-          }catch(error){message=error.message;}
+          }catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}
         }else if(button.hasAttribute('data-frogger-run')){
           running=true;render();
           try{
@@ -157,7 +158,7 @@
               release(current.destination);current.destination.files=outputFiles(result);current.destination.entries=entriesFor(current.destination.files);
               current.preview='destination';
             }
-            message=steps.some(step=>step.destination.export)?'Sorted '+steps.length+' operation'+(steps.length===1?'':'s')+'. Location to save the ZIP in Files.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
+            message=steps.some(step=>step.destination.export)?'Sorted '+steps.length+' operation'+(steps.length===1?'':'s')+'. Choose Destination → Device → Save to Files to choose a folder.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
           }catch(error){message=error.message;}finally{running=false;}
         }
         render();

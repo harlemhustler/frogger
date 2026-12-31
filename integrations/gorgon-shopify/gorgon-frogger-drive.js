@@ -357,7 +357,7 @@
   function chooseSource(onDevice) {
     return chooseDestination('source', onDevice);
   }
-  function chooseDestination(kind = 'destination', onDevice = null) {
+  function chooseDestination(kind = 'destination', onDevice = null, existing = null) {
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
       dialog.setAttribute('aria-label', 'Choose ' + kind);
@@ -386,7 +386,7 @@
                 dialog.close();
                 return;
               }
-              if (typeof window.showDirectoryPicker !== 'function') {resolve({device:true,export:true,name:'Device output',path:'Files / choose location after Sort'});dialog.close();return;}
+              if (typeof window.showDirectoryPicker !== 'function') {if(existing?.exportFile){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}resolve({device:true,export:true,name:'Files',path:'Device / choose location in Files after Sort'});dialog.close();return;}
               const handle = await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
               resolve({device:true, handle, name:handle.name,path:'Device / '+handle.name});
             } else if (label === 'Google Drive') {

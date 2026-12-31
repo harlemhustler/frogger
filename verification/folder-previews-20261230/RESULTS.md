@@ -7,3 +7,5 @@
 - This directory contains synthetic fixture screenshots only. Physical iPad Save to Files interaction is not exercised by the mocked share sheet and remains owner acceptance.
 - iPad flow: Device destination → Run Sort → Choose Save Location → Save to Files → choose folder → save/extract ZIP. Safari does not expose a writable destination directory upfront or the chosen absolute filesystem path afterward.
 - User confirmed existing live Drive-to-Drive Sort worked. Background removal, ZIP input and saved cross-device chains are follow-up scope, not enabled by this release.
+
+Browser-only follow-up: Choose Destination -> Device after Sort now opens the prepared ZIP save flow while preserving the result, including cancellation/retry and fresh user activation. Physical Save to Files is still an owner-device acceptance step. Native-app exploration stopped on explicit browser-only instruction.
