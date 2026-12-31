@@ -6,6 +6,7 @@
   const criteriaStyle=document.createElement('style');
   criteriaStyle.textContent='.gorgon-frogger .frogger-sort-dropdowns{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gorgon-frogger .frogger-sort-dropdowns details{min-width:0;border:1px solid #567367;border-radius:6px;padding:12px;background:#103d30;color:#f3f4ef}.gorgon-frogger .frogger-sort-dropdowns summary{cursor:pointer;color:#e5c771;font-weight:600;min-height:32px}.gorgon-frogger [data-frogger-color-list]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px!important;max-height:280px;overflow:auto;margin:12px 0}.gorgon-frogger [data-frogger-color-list] label{display:flex!important;align-items:center;gap:8px;margin:0!important;min-height:36px;font-size:14px}.gorgon-frogger [data-frogger-color-list] input{appearance:auto!important;width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;accent-color:#c9a84f;margin:0!important}.gorgon-frogger .frogger-add-color{display:flex;gap:8px;flex-wrap:wrap}.gorgon-frogger .frogger-add-color input{min-width:100px;flex:1}.gorgon-frogger [data-frogger-custom-keywords]{width:100%;margin:10px 0;padding:10px;box-sizing:border-box;background:#103d30;color:#fff;border:1px solid #567367;border-radius:4px;font:16px/1.4 Arial,sans-serif}.gorgon-frogger .frogger-execution-actions{display:flex!important;flex-wrap:wrap;gap:10px;grid-column:1/-1}.gorgon-frogger .frogger-execution-actions button{width:auto!important;min-width:100px}.gorgon-frogger .frogger-sort-dropdowns small{display:block}@media(max-width:640px){.gorgon-frogger .frogger-sort-dropdowns{grid-template-columns:1fr}.gorgon-frogger [data-frogger-color-list]{grid-template-columns:repeat(2,minmax(0,1fr))}}';
   criteriaStyle.textContent += '.gorgon-frogger .frogger-sort-option{min-width:0}.gorgon-frogger .frogger-category{display:flex!important;align-items:center;gap:8px;min-height:44px;margin:0 0 6px!important;font-weight:600;color:#e5c771}.gorgon-frogger .frogger-category input{appearance:auto!important;width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;accent-color:#c9a84f;margin:0!important}.gorgon-frogger .frogger-keyword-entry{display:flex;align-items:center;gap:8px;margin:12px 0}.gorgon-frogger .frogger-keyword-entry input{min-width:0;flex:1;width:auto!important;margin:0!important;min-height:44px}.gorgon-frogger .frogger-keyword-entry button{flex:0 0 auto;width:auto!important;min-height:44px!important;height:44px!important}.gorgon-frogger [data-frogger-keyword-list]{list-style:none;margin:8px 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.gorgon-frogger [data-frogger-keyword-list] li{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid #567367;border-radius:4px;overflow-wrap:anywhere;max-width:100%}.gorgon-frogger [data-frogger-keyword-list] button{width:auto!important;min-width:32px;min-height:32px;padding:4px 8px}';
+  criteriaStyle.textContent+='.gorgon-frogger [data-frogger-color-list] input[type=color]{width:30px!important;height:26px!important;flex:0 0 30px}.gorgon-frogger [data-frogger-input-branch]{width:100%;min-width:0}.gorgon-frogger .frogger-folder{min-width:0}.gorgon-frogger [hidden]{display:none!important}';
   document.head.append(criteriaStyle);
   browserStyle.textContent+='dialog.frogger-browser:not(.frogger-provider){display:flex!important;flex-direction:column!important;height:90dvh!important;overflow:hidden!important}.frogger-browser>h2,.frogger-browser>.frogger-browser-nav,.frogger-browser>.frogger-browser-search,.frogger-browser>.frogger-browser-path,.frogger-browser>.frogger-browser-status,.frogger-browser>.frogger-browser-actions{flex-shrink:0!important}.frogger-browser .frogger-browser-rows{flex:1 1 auto!important;min-height:80px!important;max-height:none!important;overflow-y:scroll!important;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#c9a84f #103d30}.frogger-browser-account{font-size:12px;overflow-wrap:anywhere;align-self:center}.gorgon-frogger [data-frogger-folder-title]{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;overflow-wrap:anywhere}.gorgon-frogger [data-frogger-folder-title] small{font-size:12px;font-weight:400;overflow-wrap:anywhere}.gorgon-frogger [data-frogger-slide]{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}.gorgon-frogger [data-frogger-slide] img{width:100%;max-width:100%;height:clamp(100px,32dvh,420px);max-height:100%;flex:1 1 auto;min-height:0;object-fit:contain}.gorgon-frogger [data-frogger-slide] span{flex:none;font-size:12px;overflow-wrap:anywhere}';
   const shortcutType='application/vnd.google-apps.shortcut';
@@ -222,19 +223,19 @@
       else status.textContent = 'Close this picker and tap Google Drive again to authorize.';
     });
   }
-  async function readSource(folder) {
+  async function readSource(folder, allFiles = false) {
     const images=[], visited=new Set();
     async function walk(id){
       if(visited.has(id))return;visited.add(id);
       for(const item of await list("'"+quote(id)+"' in parents")){
-        if(item.mimeType===folderType){if(normalizeName(item.name)!=='no bg')await walk(item.id);}
-        else if(/\.(png|jpe?g|webp)$/i.test(item.name)&&!/(?:^| )(?:nobg|no bg)$/.test(normalizeName(item.name.replace(/\.[^.]+$/,'')))){
-          images.push({...item,parent:id});if(images.length>20)throw Error('Choose a source containing at most 20 images.');
+        if(item.mimeType===folderType){if(allFiles||normalizeName(item.name)!=='no bg')await walk(item.id);}
+        else if(item.mimeType!==shortcutType&&(allFiles||/\.(png|jpe?g|webp)$/i.test(item.name)&&!/(?:^| )(?:nobg|no bg)$/.test(normalizeName(item.name.replace(/\.[^.]+$/,''))))){
+          images.push({...item,parent:id});if(images.length>20)throw Error('Choose a source containing at most 20 files.');
         }
       }
     }
     await walk(folder.id);
-    if(!images.length)throw Error('This source folder contains no supported images.');
+    if(!images.length)throw Error(allFiles?'This source folder contains no files.':'This source folder contains no supported images.');
     const files=[];let total=0;
     for(const image of images){
       const response=await fetch(api+'/files/'+encodeURIComponent(image.id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+token},credentials:'omit'});
@@ -246,17 +247,17 @@
     return files;
   }
   const normalizeName=value=>value.toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
-  async function readFolder(folder){
+  async function readFolder(folder, allFiles = false){
     if(folder.export)return folder.files||[];
     if(folder.native){
       const response=await window.FroggerNative.readFiles({directoryId:folder.id});
       return response.files.map(file=>new File([Uint8Array.from(atob(file.data),char=>char.charCodeAt(0))],file.name));
     }
-    if(folder.drive)return readSource(folder);
+    if(folder.drive)return readSource(folder,allFiles);
     const files=[];
     async function walk(handle){for await(const item of handle.values()){
-      if(item.kind==='directory'){if(normalizeName(item.name)!=='no bg')await walk(item);}
-      else if(/\.(png|jpe?g|webp)$/i.test(item.name)){files.push(await item.getFile());if(files.length>20)throw Error('Choose at most 20 images.');}
+      if(item.kind==='directory'){if(allFiles||normalizeName(item.name)!=='no bg')await walk(item);}
+      else if(allFiles||/\.(png|jpe?g|webp)$/i.test(item.name)){files.push(await item.getFile());if(files.length>20)throw Error('Choose at most 20 images.');}
     }}
     await walk(folder.handle);return files;
   }
@@ -293,12 +294,13 @@
       if (!receipt.saved) {
         const parentKey = destination.id + '/' + color;
         const parent = result.driveParents[parentKey] ||= existingFor(color)?.id || await ensureFolder(destination.id, color);
+        receipt.parent=parent;
         const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
         const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
           byte => byte.toString(16).padStart(2, '0')).join('');
         if (!receipt.id) {
           const existing = await list("'" + quote(parent) + "' in parents and name = '" + quote(name) + "' and mimeType != '" + folderType + "'");
-          const identical = existing.find(item => (item.sha256Checksum || item.appProperties?.froggerSha256) === digest);
+          const identical = !result.forceCopy && !file.source && existing.find(item => (item.sha256Checksum || item.appProperties?.froggerSha256) === digest);
           if (identical) {
             receipt.id = identical.id;
             receipt.saved = true;
@@ -308,14 +310,14 @@
           }
           let outputName = name;
           let counter = 2;
-          const dot = name.lastIndexOf('.');
+          const dot = name.lastIndexOf('.')>0?name.lastIndexOf('.'):name.length;
           while ((await list("'" + quote(parent) + "' in parents and name = '" + quote(outputName) + "'")).length) {
             outputName = name.slice(0, dot) + '_' + counter++ + name.slice(dot);
           }
           receipt.name = outputName;
           receipt.id = (await request('/files/generateIds?count=1&space=drive&type=files')).ids[0];
         }
-        if(file.source){
+        if(file.source&&!result.forceCopy){
           const info=await request('/files/'+encodeURIComponent(file.source.id)+'?fields=id,name,parents&supportsAllDrives=true');
           if(!info.parents?.includes(parent)){
             const params=new URLSearchParams({addParents:parent,removeParents:(info.parents||[]).join(','),supportsAllDrives:'true',fields:'id,parents'});
@@ -415,11 +417,11 @@
   async function exportDevice(destination){
     if(!destination?.exportFile)throw Error('Run Sort before choosing the save location.');
     const file=destination.exportFile,navigator=window.navigator;
-    if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Frogger sorted images'});return {method:'share'};}
+    if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Frogger files'});return {method:'share'};}
     const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
   }
   async function saveDevice(result, destination, progress = () => {}) {
-    if(destination.export){if(!result.archive)throw Error('Sorted ZIP is unavailable. Run Sort again.');const bytes=Uint8Array.from(atob(result.archive),c=>c.charCodeAt(0));destination.exportFile=new File([bytes],'Frogger-sorted-images.zip',{type:'application/zip'});return {pendingExport:true};}
+    if(destination.export){if(!result.archive)throw Error('Sorted ZIP is unavailable. Run Sort again.');const bytes=Uint8Array.from(atob(result.archive),c=>c.charCodeAt(0));destination.exportFile=new File([bytes],'Frogger-'+(result.kind||'sorted-images')+'.zip',{type:'application/zip'});return {pendingExport:true};}
 
     if(destination.native){
       const response=await window.FroggerNative.writeFiles({directoryId:destination.id,files:result.outputFiles.map(({path,data})=>({path,data}))});
@@ -427,12 +429,15 @@
       if(response.errors?.length)throw Error(response.saved+' saved; '+response.errors.length+' failed: '+response.errors.map(item=>item.path+': '+item.error).join('; '));
       return response;
     }
+    result.deviceReceipts ||= new WeakMap();
+    let receipts=result.deviceReceipts.get(destination.handle);if(!receipts){receipts=new Set();result.deviceReceipts.set(destination.handle,receipts);}
     const folders=[];
     for await(const entry of destination.handle.values())if(entry.kind==='directory')folders.push(entry);
     const existingFor=name=>folders.find(folder=>normalizeName(folder.name)===normalizeName(name));
     const ordered=[...result.outputFiles].sort((a,b)=>Number(!!existingFor(b.path.split('/')[0]))-Number(!!existingFor(a.path.split('/')[0])));
     let saved=0;
     for (const file of ordered) {
+      if(receipts.has(file.path)){progress(++saved,result.outputFiles.length);continue;}
       const [folderName, name] = file.path.split('/');
       const folder = existingFor(folderName) || await destination.handle.getDirectoryHandle(folderName, {create:true});
       const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
@@ -441,11 +446,11 @@
         try {
           const existing = await folder.getFileHandle(candidate);
           const old = new Uint8Array(await (await existing.getFile()).arrayBuffer());
-          if (old.length === bytes.length && old.every((value,index)=>value===bytes[index])) {
+          if (!result.forceCopy && old.length === bytes.length && old.every((value,index)=>value===bytes[index])) {
             handle = null;
             break;
           }
-          const dot = name.lastIndexOf('.');
+          const dot = name.lastIndexOf('.')>0?name.lastIndexOf('.'):name.length;
           candidate = name.slice(0,dot) + '_' + counter++ + name.slice(dot);
         } catch (error) {
           if (error.name !== 'NotFoundError') throw error;
@@ -458,7 +463,7 @@
         try { await stream.write(bytes); await stream.close(); }
         catch(error) { await stream.abort().catch(()=>{}); throw error; }
       }
-      progress(++saved,result.outputFiles.length);
+      receipts.add(file.path);progress(++saved,result.outputFiles.length);
     }
   }
 
@@ -492,6 +497,10 @@
       outputFiles.push({path,data:btoa(binary),source:file.froggerSource});
     }
     const result = {jobId:crypto.randomUUID(),status:'completed',outputFiles,unsorted};
+    return finishResult(result,archive);
+  }
+  async function finishResult(result, archive) {
+    const outputFiles=result.outputFiles;
     if (archive) {
       // ZIP STORE preserves original bytes, without a network dependency.
       const chunks=[], central=[]; let offset=0;
@@ -517,5 +526,61 @@
     }
     return result;
   }
-  window.GorgonFroggerDrive = {sort, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+
+  const palette = Object.freeze({
+    'Baby Blue':'#89CFF0','Black':'#000000','Burnt Brown':'#8A3324','Burnt Orange':'#CC5500',
+    'Deep Moss Green':'#355E3B','Deep Purple':'#4B0082','Gold':'#FFD700','Grey':'#808080',
+    'Lavender':'#E6E6FA','Navy Blue':'#000080','Pink':'#FFC0CB','Red':'#FF0000',
+    'Soft Olive':'#A3A86D','Teal':'#008080','White':'#FFFFFF','Yellow':'#FFFF00'
+  });
+  const base64=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);};
+  const safeName=name=>name&&name.length<=180&&!/[\\/:*?"<>|\x00-\x1f]/.test(name)&&!name.startsWith('.');
+  function checkFiles(files){if(!files.length||files.length>320||files.reduce((n,f)=>n+f.size,0)>32*1024*1024)throw Error('Operation input exceeds 320 files / 32 MiB or is empty.');}
+  async function duplicate(files, keywords = [], archive = false, originals = false) {
+    checkFiles(files);
+    const terms=keywords.map(normalizeName).filter(Boolean),outputFiles=[],occupied=new Set();
+    for(const file of files){
+      const stem=' '+normalizeName(file.name.replace(/\.[^.]+$/,''))+' ';
+      if(terms.length&&!terms.some(term=>stem.includes(' '+term+' ')))continue;
+      if(!safeName(file.name))throw Error('Unsupported filename: '+file.name);
+      const folder=originals?'Originals':'Duplicates';let name=file.name,n=2;const dot=file.name.lastIndexOf('.'),cut=dot>0?dot:file.name.length;
+      while(occupied.has(name))name=file.name.slice(0,cut)+'_'+n+++file.name.slice(cut);
+      occupied.add(name);outputFiles.push({path:folder+'/'+name,data:base64(new Uint8Array(await file.arrayBuffer())),...(originals&&file.froggerSource?{source:file.froggerSource}:{})});
+    }
+    if(!outputFiles.length)throw Error('No files match the keywords. Nothing was copied or moved.');
+    return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:originals?'originals':'duplicates',forceCopy:!originals,outputFiles},archive);
+  }
+  function colorValue(name, overrides={}) {
+    const value=overrides[name]||palette[name]||name;
+    if(!CSS.supports('color',value))throw Error('Choose a color value for '+name+'.');
+    return value;
+  }
+  async function variants(files, colors, archive = false, overrides = {}) {
+    checkFiles(files);
+    if(!colors.length||colors.length>32||files.length*colors.length>320)throw Error('Select 1 to 32 colors, up to 320 variants.');
+    colors.forEach(name=>{if(!safeName(name))throw Error('Invalid color name.');colorValue(name,overrides);});
+    const outputFiles=[],occupied=new Set();let total=0;
+    for(const file of files){
+      if(!/\.(png|jpe?g|webp)$/i.test(file.name))throw Error('Variants supports PNG, JPEG and WebP images.');
+      const url=URL.createObjectURL(file),image=new Image();
+      try{
+        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Cannot decode '+file.name));image.src=url;});
+        if(!image.naturalWidth||image.naturalWidth*image.naturalHeight>16000000)throw Error('Use images of at most 16 megapixels.');
+        const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext('2d');
+        try{for(const color of colors){
+          ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+          ctx.globalCompositeOperation='source-in';ctx.fillStyle=colorValue(color,overrides);ctx.fillRect(0,0,canvas.width,canvas.height);
+          const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Could not create PNG variant.');
+          total+=blob.size;if(total>32*1024*1024)throw Error('Variant output exceeds 32 MiB. Choose fewer images/colors.');
+          const stem=file.name.replace(/\.[^.]+$/,'');let name=stem+' '+color+'.png',n=2;
+          if(!safeName(name))throw Error('Image filename is too long for variants.');
+          while(occupied.has(color+'/'+name))name=stem+' '+color+'_'+n+++'.png';
+          occupied.add(color+'/'+name);outputFiles.push({path:color+'/'+name,data:base64(new Uint8Array(await blob.arrayBuffer()))});
+        }}finally{canvas.width=canvas.height=0;}
+      }finally{URL.revokeObjectURL(url);image.src='';}
+    }
+    return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'variants',outputFiles},archive);
+  }
+
+  window.GorgonFroggerDrive = {sort, duplicate, variants, palette, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

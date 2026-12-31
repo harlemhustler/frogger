@@ -173,3 +173,29 @@ const nativeFiles=await drive.readFolder(nativeFolder);
 await drive.saveDevice(await drive.sort(nativeFiles,['Soft Olive']),nativeFolder,()=>{});
 assert.equal(nativeReads,1);assert.equal(nativeWrites,1);
 console.log('PASS native folder selection before sort, retained grant, chain read and exact-byte native save.');
+
+// Real Drive saver must copy even if identical bytes already exist, never move a duplicate.
+delete window.FroggerNative;
+const copyEvents=[],copyItems=new Map();
+context.fetch=async(url,options={})=>{
+ const u=new URL(url),id=decodeURIComponent(u.pathname.split('/').at(-1)),q=u.searchParams.get('q')||'';
+ if(id==='destination')return Response.json({id,capabilities:{canAddChildren:true}});
+ if(id==='generateIds')return Response.json({ids:['copy-generated']});
+ if(id==='files'&&!u.pathname.startsWith('/upload/')){
+  if(q.includes("mimeType = 'application/vnd.google-apps.folder'"))return Response.json({files:[{id:'duplicates-folder',name:'Duplicates'}]});
+  if(q.includes("name = 'README'"))return Response.json({files:[{id:'existing',name:'README',sha256Checksum:'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}]});
+  return Response.json({files:[]});
+ }
+ if(u.pathname.startsWith('/upload/')){const text=await options.body.text(),metadata=JSON.parse(text.split('\r\n\r\n')[1].split('\r\n--')[0]);copyEvents.push({kind:'upload',metadata});copyItems.set(metadata.id,metadata);return Response.json(metadata);}
+ if(options.method==='PATCH'){copyEvents.push({kind:'move'});throw Error('Duplicates may not move sources');}
+ return copyItems.has(id)?Response.json(copyItems.get(id)):Response.json({error:{message:'not found'}},{status:404});
+};
+const emptyFile=new File([],'README');emptyFile.froggerSource={id:'source-identity',parent:'source'};
+const duplicateResult=await drive.duplicate([emptyFile]);
+await drive.save(duplicateResult,{drive:true,id:'destination'},()=>{});
+await drive.save(duplicateResult,{drive:true,id:'destination'},()=>{});
+assert.equal(copyEvents.length,1,'Retry must reuse saved copy receipt');assert.equal(copyEvents[0].kind,'upload');assert.equal(copyEvents[0].metadata.name,'README_2','Extensionless collision handled without overwrite');assert.equal(duplicateResult.outputFiles[0].source,undefined);assert.equal(duplicateResult.driveReceipts['destination/Duplicates/README'].parent,'duplicates-folder');
+const directWrites=[];
+const duplicateFolder={name:'Duplicates',kind:'directory',async getFileHandle(name,options){if(!options?.create){if(name==='README')return {getFile:async()=>new File([],'README')};const e=Error('Missing');e.name='NotFoundError';throw e;}return {createWritable:async()=>({write:async bytes=>directWrites.push({name,size:bytes.length}),close:async()=>{},abort:async()=>{}})};}};
+const duplicateDevice={handle:{async *values(){yield duplicateFolder}}};await drive.saveDevice(duplicateResult,duplicateDevice);await drive.saveDevice(duplicateResult,duplicateDevice);assert.deepEqual(directWrites,[{name:'README_2',size:0}]);
+console.log('PASS real Drive and device Duplicate force-copy, extensionless collision safety and retry receipts; source identity never moves.');

@@ -89,7 +89,7 @@ markup=markup.replace(/{% for step in \(1\.\.4\) %}[\s\S]*?{% endfor %}/,Array.f
   assert.equal(await page.locator('[data-frogger-custom-keywords]').inputValue(),'');
   await page.locator('[data-frogger-enable-custom]').check();
   await page.locator('[data-frogger-enable-color]').check();
-  assert.match(await page.locator('[data-frogger-criteria-status]').innerText(),/155 colors · 2 keywords/);
+  assert.match(await page.locator('[data-frogger-criteria-status]').innerText(),/16 colors · 2 keywords/);
   await page.locator('[data-frogger-enable-color]').uncheck();
   assert.match(await page.locator('[data-frogger-criteria-status]').innerText(),/0 colors · 2 keywords/);
   assert.equal(await page.locator('[data-frogger-run]').isDisabled(),true);
