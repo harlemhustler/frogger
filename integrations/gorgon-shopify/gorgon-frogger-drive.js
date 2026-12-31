@@ -424,12 +424,8 @@
                 dialog.close();
                 return;
               }
-              if (typeof window.showDirectoryPicker !== 'function') {
-                if(existing?.exportFile&&format.value===existing.outputFormat){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}
-                resolve({device:true,export:true,outputFormat:outputFormat(true),name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
-              }
-              const handle = await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
-              resolve({device:true, handle, outputFormat:outputFormat(true), name:handle.name,path:'Device / '+handle.name});
+              // Setup declares a Device output only. Each link chooses its own location after processing.
+              resolve({device:true,export:true,outputFormat:outputFormat(true),name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
             } else if (label === 'Google Drive') {
               button.disabled = true;
               await authorize();
@@ -457,6 +453,11 @@
   async function exportDevice(destination){
     if(!destination?.exportFile)throw Error('Run Sort before choosing the save location.');
     const file=destination.exportFile,navigator=window.navigator;
+    if(typeof window.showDirectoryPicker==='function'&&destination.exportResult){
+      const handle=await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
+      await saveDevice(destination.exportResult,{device:true,handle,outputFormat:destination.outputFormat});
+      return {method:'folder'};
+    }
     if(destination.outputFormat==='folder'){
       const files=destination.exportFiles||[];
       if(navigator?.share&&navigator.canShare?.({files})){await navigator.share({files,title:'Frogger files'});return {method:'share'};}
@@ -471,17 +472,18 @@
     return new Promise((resolve,reject)=>{
       const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Confirm device destination');
       const title=document.createElement('h2');title.textContent=label;
-      const note=document.createElement('p');note.textContent='Choose the destination in Save to Files, finish saving, then confirm below to continue the chain.';
+      const note=document.createElement('p');note.textContent='Choose this output’s destination, finish saving, then confirm below to continue the chain. Each Device output chooses its own location.';
       const status=document.createElement('p');status.setAttribute('role','status');
       const choose=document.createElement('button'),confirm=document.createElement('button'),cancel=document.createElement('button');
       choose.type=confirm.type=cancel.type='button';choose.textContent='Choose location';confirm.textContent='Saved — Continue';cancel.textContent='Cancel chain';confirm.disabled=true;let settled=false;
-      choose.addEventListener('click',async()=>{choose.disabled=true;confirm.disabled=true;try{const result=await exportDevice(destination);status.textContent=result.method==='share'?'Confirm only after saving the file to your chosen folder.':'Download requested. Confirm only after saving the file to your chosen folder.';confirm.disabled=false;}catch(error){status.textContent=error.name==='AbortError'?'Save cancelled. Choose a location to try again.':error.message;}finally{choose.disabled=false;}});
+      choose.addEventListener('click',async()=>{choose.disabled=true;confirm.disabled=true;try{const result=await exportDevice(destination);status.textContent=result.method==='folder'?'Files written to your selected folder. Confirm to continue.':result.method==='share'?'Confirm only after saving the file to your chosen folder.':'Download requested. Confirm only after saving the file to your chosen folder.';confirm.disabled=false;}catch(error){status.textContent=error.name==='AbortError'?'Save cancelled. Choose a location to try again.':error.message;}finally{choose.disabled=false;}});
       confirm.addEventListener('click',()=>{destination.exportConfirmed=true;settled=true;resolve();dialog.close();});
       cancel.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{dialog.remove();if(!settled){const error=Error('Chain paused. Device results remain available. Run again to resume saving.');error.name='AbortError';reject(error);}});
       dialog.append(title,note,choose,confirm,cancel,status);document.body.append(dialog);dialog.showModal();
     });
   }
   async function saveDevice(result, destination, progress = () => {}) {
+    if(destination.export)destination.exportResult=result;
     if(destination.outputFormat==='zip'&&!destination.export)return saveDevice(await archiveResult(result),{...destination,outputFormat:'folder'},progress);
     if(destination.export&&destination.outputFormat==='folder'){
       if(destination.exportJobId!==result.jobId){destination.exportConfirmed=false;destination.exportJobId=result.jobId;}

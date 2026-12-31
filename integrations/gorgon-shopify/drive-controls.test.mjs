@@ -76,10 +76,10 @@ assert.deepEqual(destinationDialog.children.filter(item=>item.tag==='button').ma
 await destinationDialog.children[0].handlers.click();
 assert.equal(destinationDialog.open,false,'Device selection completes immediately without another confirmation');
 const exportTarget=await destinationChoice;assert.equal(exportTarget.export,true);assert.equal(exportTarget.handle,undefined,'Export target must not claim a filesystem handle');assert.match(exportTarget.path,/during execution/);
-window.showDirectoryPicker=async()=>({name:'Chosen locally',kind:'directory'});
+let earlyPickerCalls=0;window.showDirectoryPicker=async()=>{earlyPickerCalls++;throw Error('Picker must wait for execution');};
 const nativeDestination=drive.chooseDestination();
 await document.body.children.at(-1).children[0].handlers.click();
-assert.equal((await nativeDestination).name,'Chosen locally');
+assert.equal((await nativeDestination).export,true);assert.equal(earlyPickerCalls,0,'Desktop Device setup defers the writable picker until this link executes');
 delete window.showDirectoryPicker;
 assert.equal(dialog.children.some(item=>item.textContent==='Up'),false);
 console.log('PASS exact Device / Google Drive / Cancel destination options.');

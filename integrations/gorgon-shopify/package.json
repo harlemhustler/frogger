@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node drive-controls.test.mjs && node sort-controls.test.mjs && node folder-previews.test.mjs && node operations.test.mjs && node device-chain.test.mjs && node picker-defaults.test.mjs && node zip-input.test.mjs && node output-format.test.mjs"
+    "test": "node drive-controls.test.mjs && node sort-controls.test.mjs && node folder-previews.test.mjs && node operations.test.mjs && node device-chain.test.mjs && node picker-defaults.test.mjs && node zip-input.test.mjs && node output-format.test.mjs && node consecutive-device.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"
