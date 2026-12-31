@@ -203,7 +203,7 @@
           const existing=await list("'"+quote(parent)+"' in parents and mimeType = '"+folderType+"'");if(existing.some(item=>normalizeName(item.name)===normalizeName(name)))throw Error('A folder with that name already exists.');
           const made=await request('/files?supportsAllDrives=true&fields=id,name,mimeType,parents,capabilities(canAddChildren)',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:folderType,parents:[parent]})});
           if(!dialog.open)return;folderName.value='';createForm.hidden=true;metadata.set(made.id,made);busy=false;await browse(made);
-        }catch(error){if(dialog.open){status.textContent=error.message;use.disabled=kind==='destination'&&current?.capabilities?.canAddChildren!==true;}}finally{busy=false;create.disabled=false;}
+        }catch(error){if(dialog.open){status.textContent=error.message;use.disabled=!!options.files||kind==='destination'&&current?.capabilities?.canAddChildren!==true;}}finally{busy=false;create.disabled=false;}
       });navigation.append(up,refresh,newFolder,sort,createForm);
 
       const use = button(options.files?'Select File':'Select Folder', () => {
@@ -301,6 +301,7 @@
   }
   async function save(result, destination, progress) {
     if (!destination?.drive || !destination.id) throw Error('Choose a Google Drive destination first.');
+    if(destination.outputFormat==='zip'){const packed=await archiveResult(result);return save(packed,{...destination,outputFormat:'folder',current:false},progress);}
     result.driveReceipts ||= {};
     result.driveParents ||= {};
     const rootInfo = await request('/files/' + encodeURIComponent(destination.id) + '?fields=id,capabilities(canAddChildren)&supportsAllDrives=true');
@@ -366,7 +367,7 @@
         } else {
           if (existing.status !== 404) await responseData(existing);
           const boundary = 'frogger_' + crypto.randomUUID();
-          const metadata = {id:receipt.id, name:receipt.name, parents:[parent], appProperties:{froggerJob:result.jobId, froggerSha256:digest}};
+          const metadata = {id:receipt.id, name:receipt.name, ...(/\.zip$/i.test(receipt.name)?{mimeType:'application/zip'}:{}), parents:[parent], appProperties:{froggerJob:result.jobId, froggerSha256:digest}};
           const body = new Blob([
             '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
             JSON.stringify(metadata), '\r\n--' + boundary + '\r\nContent-Type: application/octet-stream\r\n\r\n',
@@ -396,6 +397,10 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       let googleButton;
+      const format=document.createElement('select');format.setAttribute('aria-label','Output format');
+      for(const [value,text] of [['auto','Default: Drive folder / Device ZIP'],['folder','Folder contents'],['zip','ZIP file']]){const option=document.createElement('option');option.value=value;option.textContent=text;format.append(option);}
+      format.value=existing?.outputFormat||'auto';
+      const outputFormat=(device=false)=>options?.foldersOnly?(device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder'):format.value!=='auto'?format.value:device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder';
       for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'&&!options?.imagesOnly?['ZIP file']:[]),'Google Drive','Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -404,12 +409,12 @@
 
         button.addEventListener('click', async () => {
           try {
-            if(options?.allowCurrent&&label===(options.currentLabel||'Current')){resolve({provider:'current'});dialog.close();return;}
+            if(options?.allowCurrent&&label===(options.currentLabel||'Current')){resolve({provider:'current',outputFormat:outputFormat()});dialog.close();return;}
             if(label==='ZIP file'){onDevice?.('zip');resolve({provider:'device'});dialog.close();return;}
             if (label === 'Device') {
               if (window.FroggerNative) {
                 const folder = await window.FroggerNative.chooseDirectory({mode:kind});
-                resolve({...folder, device:true, native:true});
+                resolve({...folder, device:true, native:true,...(kind==='destination'?{outputFormat:outputFormat(true)}:{})});
                 dialog.close();
                 return;
               }
@@ -420,15 +425,15 @@
                 return;
               }
               if (typeof window.showDirectoryPicker !== 'function') {
-                if(existing?.exportFile){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}
-                resolve({device:true,export:true,name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
+                if(existing?.exportFile&&format.value===existing.outputFormat){const saving=exportDevice(existing);resolve({provider:'device-save',saving});dialog.close();return;}
+                resolve({device:true,export:true,outputFormat:outputFormat(true),name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
               }
               const handle = await window.showDirectoryPicker({mode:'readwrite',id:'frogger-output',startIn:'documents'});
-              resolve({device:true, handle, name:handle.name,path:'Device / '+handle.name});
+              resolve({device:true, handle, outputFormat:outputFormat(true), name:handle.name,path:'Device / '+handle.name});
             } else if (label === 'Google Drive') {
               button.disabled = true;
               await authorize();
-              resolve({provider:'drive'});
+              resolve({provider:'drive',...(kind==='destination'?{outputFormat:outputFormat()}:{})});
             } else resolve(null);
             dialog.close();
           } catch (error) {
@@ -441,6 +446,7 @@
         dialog.append(button);
       }
       dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
+      if(kind==='destination'&&!options?.foldersOnly){const label=document.createElement('label');label.textContent='Save as';label.style.display='block';label.style.marginTop='12px';format.style.display='block';format.style.width='100%';format.style.marginTop='4px';label.append(format);dialog.append(label);const note=document.createElement('p');note.style.fontSize='14px';note.textContent='Choose a format, then a location. Drive folders contain browsable files. On iPad, folder contents saves individual files through the share sheet, without nested folders.';dialog.append(note);}
       dialog.append(status);
       document.body.append(dialog);
       dialog.showModal();
@@ -451,6 +457,12 @@
   async function exportDevice(destination){
     if(!destination?.exportFile)throw Error('Run Sort before choosing the save location.');
     const file=destination.exportFile,navigator=window.navigator;
+    if(destination.outputFormat==='folder'){
+      const files=destination.exportFiles||[];
+      if(navigator?.share&&navigator.canShare?.({files})){await navigator.share({files,title:'Frogger files'});return {method:'share'};}
+      if(files.length!==1)throw Error('This browser cannot save multiple individual files together. Select ZIP file or use a browser with folder access.');
+      const url=URL.createObjectURL(files[0]),link=document.createElement('a');link.href=url;link.download=files[0].name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
+    }
     if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Frogger files'});return {method:'share'};}
     const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
   }
@@ -470,6 +482,12 @@
     });
   }
   async function saveDevice(result, destination, progress = () => {}) {
+    if(destination.outputFormat==='zip'&&!destination.export)return saveDevice(await archiveResult(result),{...destination,outputFormat:'folder'},progress);
+    if(destination.export&&destination.outputFormat==='folder'){
+      if(destination.exportJobId!==result.jobId){destination.exportConfirmed=false;destination.exportJobId=result.jobId;}
+      const used=new Set();destination.exportFiles=result.outputFiles.map(item=>{let name=item.path.split('/').at(-1),counter=2;const base=name,dot=base.lastIndexOf('.')>0?base.lastIndexOf('.'):base.length;while(used.has(name))name=base.slice(0,dot)+'_'+(counter++)+base.slice(dot);used.add(name);return new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.png$/i.test(name)?'image/png':/\.jpe?g$/i.test(name)?'image/jpeg':/\.webp$/i.test(name)?'image/webp':'application/octet-stream'});});
+      destination.exportFile=destination.exportFiles[0];return {pendingExport:true};
+    }
     if(destination.export){if(!result.archive)throw Error('Sorted ZIP is unavailable. Run Sort again.');const bytes=Uint8Array.from(atob(result.archive),c=>c.charCodeAt(0));if(destination.exportJobId!==result.jobId){destination.exportConfirmed=false;destination.exportJobId=result.jobId;}destination.exportFile=new File([bytes],'Frogger-'+(result.kind||'sorted-images')+'.zip',{type:'application/zip'});return {pendingExport:true};}
 
     if(destination.native){
@@ -547,6 +565,11 @@
     }
     const result = {jobId:crypto.randomUUID(),status:'completed',outputFiles,unsorted};
     return finishResult(result,archive);
+  }
+  async function archiveResult(result){
+    if(!result.archive)await finishResult(result,true);
+    result.packagedResult ||= {jobId:result.jobId+'-zip',flat:true,forceCopy:!!result.forceCopy,outputFiles:[{path:'Output/Frogger-'+(result.kind||'sorted-images')+'.zip',data:result.archive}]};
+    return result.packagedResult;
   }
   async function finishResult(result, archive) {
     const outputFiles=result.outputFiles;

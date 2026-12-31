@@ -13,7 +13,7 @@
     let active=0, running=false, message='', sourceRevision=0;
     const find=(panel, selector)=>panel.querySelector(selector);
     const sourceFor=index=>index ? (steps[index].inputBranch==='originals'?steps[index-1].originals:steps[index-1].destination) : steps[0].source;
-    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;steps[i].progress=0;steps[i].phase='Ready';for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
+    function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;steps[i].progress=0;steps[i].phase='Ready';for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportFiles;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
     const colorsFor=step=>step.colors.filter(color=>step.selected.has(color));
     const criteria=step=>{
       const names=[...(step.colorEnabled?step.colors.filter(color=>step.selected.has(color)):[]),...(step.customEnabled?step.custom:[])];
@@ -40,7 +40,7 @@
     const ready=()=>!runBlocker();
     const release=folder=>{for(const entry of folder?.entries||[])if(entry.previewUrl)URL.revokeObjectURL(entry.previewUrl);};
     const entriesFor=files=>files.map(file=>({name:file.froggerRelativePath||file.webkitRelativePath||file.name,directory:false,previewUrl:/\.(png|jpe?g|webp)$/i.test(file.name)?URL.createObjectURL(file):null}));
-    const outputFiles=(result,destination)=>result.outputFiles.map(item=>{const name=result.driveReceipts?.[destination?.id+'/'+item.path]?.name||item.path.split('/').at(-1),file=new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.webp$/i.test(name)?'image/webp':/\.jpe?g$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream'});file.froggerRelativePath=item.path;const receipt=result.driveReceipts?.[destination?.id+'/'+item.path];if(receipt?.saved&&receipt.parent)file.froggerSource={id:receipt.id,parent:receipt.parent};else if(item.source)file.froggerSource={...item.source};return file;});
+    const outputFiles=(result,destination)=>result.outputFiles.map(item=>{const name=result.driveReceipts?.[destination?.id+'/'+item.path]?.name||item.path.split('/').at(-1),file=new File([Uint8Array.from(atob(item.data),c=>c.charCodeAt(0))],name,{type:/\.webp$/i.test(name)?'image/webp':/\.jpe?g$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream'});file.froggerRelativePath=item.path;const receipt=result.driveReceipts?.[destination?.id+'/'+item.path];if(receipt?.saved&&receipt.parent)file.froggerSource={id:receipt.id,parent:receipt.parent};else if(item.source&&destination?.outputFormat!=='zip')file.froggerSource={...item.source};return file;});
     window.addEventListener('pagehide',event=>{if(!event.persisted)for(const step of steps){release(step.source);release(step.destination);}});
     window.addEventListener('frogger-drive-account-changed',()=>{sourceRevision++;for(const step of steps)for(const key of ['source','destination','originals'])if(step[key]?.drive){release(step[key]);step[key]=null;}message='Drive account changed. Choose folders for this account.';render();});
     function currentLocation(source,previous,label='Current'){
@@ -184,7 +184,7 @@
         }else if(button.hasAttribute('data-frogger-step'))active=Number(button.dataset.froggerStep);
         else if(button.hasAttribute('data-frogger-chain')){steps.push(newStep());active=steps.length-1;}
         else if(button.hasAttribute('data-frogger-view')){step.preview=button.dataset.froggerView;step.slide=0;}
-        else if(button.hasAttribute('data-frogger-download')){try{const result=await window.GorgonFroggerDrive.exportDevice(step.preview==='originals'?step.originals:step.destination);message=result.method==='share'?'Save/share sheet opened. Sorted results remain available here.':'ZIP download started. Open it in Files to extract the sorted folders.';}catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}}
+        else if(button.hasAttribute('data-frogger-download')){try{const result=await window.GorgonFroggerDrive.exportDevice(step.preview==='originals'?step.originals:step.destination);message=result.method==='share'?'Save/share sheet opened. Sorted results remain available here.':'Download started. Results remain available here.';}catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}}
         else if(button.hasAttribute('data-frogger-slide-by'))step.slide+=Number(button.dataset.froggerSlideBy);
         else if(button.hasAttribute('data-frogger-folder')){
           const key=button.dataset.froggerFolder;
@@ -194,10 +194,10 @@
               if(choice?.native)await loadSource(index,choice);
               if(choice?.provider==='drive'){const folder=await window.GorgonFroggerDrive.chooseFolder('source',{files:step.operation==='variants',imagesOnly:step.operation==='variants'});if(folder)await loadSource(index,folder);}
             }else{
-              let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true,currentLabel:key==='destination'?'Source':'Current'}:null);
-              if(folder?.provider==='current')folder=currentLocation(sourceFor(index),null,key==='destination'?'Source':'Current');
-              if(folder?.provider==='device-save'){const saved=await folder.saving;message=saved.method==='share'?'Files save sheet opened. Sorted results remain available here.':'ZIP download started. Open it in Files to extract the sorted folders.';folder=null;}
-              if(folder?.provider==='drive')folder=await window.GorgonFroggerDrive.chooseFolder('destination');
+              let folder=await window.GorgonFroggerDrive.chooseDestination('destination',null,step[key],step.operation==='duplicate'?{allowCurrent:true,currentLabel:key==='destination'?'Source':'Current',foldersOnly:key==='originals'}:null);
+              if(folder?.provider==='current'){const format=folder.outputFormat;folder=currentLocation(sourceFor(index),null,key==='destination'?'Source':'Current');folder.outputFormat=format;}
+              if(folder?.provider==='device-save'){const saved=await folder.saving;message=saved.method==='share'?'Files save sheet opened. Sorted results remain available here.':'Download started. Results remain available here.';folder=null;}
+              if(folder?.provider==='drive'){const format=folder.outputFormat;folder=await window.GorgonFroggerDrive.chooseFolder('destination');if(folder)folder.outputFormat=format;}
               if(folder&&realDestination(folder))setFolder(index,key,folder);
             }
           }catch(error){message=error.name==='AbortError'?'Save cancelled. Sorted images are still ready.':error.message;}
