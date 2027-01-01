@@ -30,6 +30,12 @@ def safe_name(name, limit=160):
 
 
 def run_sort(payload):
+    if isinstance(payload,dict) and payload.get('operation') in {'background-start','background-status'}:
+        from background_jobs import background_job
+        return background_job(payload)
+    if isinstance(payload,dict) and payload.get('operation') == 'background':
+        from background import remove_background
+        return remove_background(payload)
     if not isinstance(payload, dict) or payload.get("operation") != "sort":
         raise ValueError("This hosted worker supports Sort.")
     files = payload.get("files")
@@ -152,4 +158,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    from background import ensure_processor
+    ensure_processor()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

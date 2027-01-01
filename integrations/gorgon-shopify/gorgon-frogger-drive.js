@@ -818,5 +818,22 @@ async function* generateVariants(sourceFile,colors=DEFAULT_COLORS,selection={}) 
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'variants',outputFiles},archive);
   }
 
-  window.GorgonFroggerDrive = {sort, duplicate, variants, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+  const backgroundJobs=new WeakMap();
+  async function background(files,archive=false,progress=()=>{}) {
+    let token;try{token=sessionStorage.getItem('gorgon-account-session-v1');}catch{}
+    if(!token)throw Error('Sign in using the Gorgon navbar to remove backgrounds.');
+    const send=async body=>{const response=await fetch('https://g0rg0n1t3-auth.gorgon-dashboard.workers.dev/api/account/frogger/background',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',signal:AbortSignal.timeout(25000)});const value=await response.json();if(!response.ok)throw Error(value.error||'Background removal failed.');if(token!==sessionStorage.getItem('gorgon-account-session-v1'))throw Error('Gorgon account changed.');return value;};
+    const outputFiles=[];let done=0;
+    for(const file of files){let result;const pending=backgroundJobs.get(file);
+      if(pending?.token===token)result={jobId:pending.id,status:'processing'};
+      else {let binary='';const bytes=new Uint8Array(await file.arrayBuffer());for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));result=await send({operation:'background',files:[{name:file.name,data:btoa(binary)}]});if(result.jobId)backgroundJobs.set(file,{token,id:result.jobId});}
+      const deadline=Date.now()+10*60*1000;
+      while(['processing','queued'].includes(result.status)){if(Date.now()>deadline)throw Error('Background processing is taking longer than expected. Run again to check the same image job.');await new Promise(resolve=>setTimeout(resolve,1500));result=await send({operation:'background-status',jobId:result.jobId});}
+      if(result.status!=='completed'||!result.outputFiles?.length){backgroundJobs.delete(file);throw Error(result.error||'Background removal returned no images.');}
+      for(const output of result.outputFiles){const base=output.path.split('/').pop();let name=base,counter=2;while(outputFiles.some(row=>row.path==='No Background/'+name))name=base.replace(/_nobg\.png$/i,'_'+counter+++'_nobg.png');outputFiles.push({...output,path:'No Background/'+name});}
+      backgroundJobs.delete(file);progress(++done,files.length);
+    }
+    return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'background',outputFiles},archive);
+  }
+  window.GorgonFroggerDrive = {sort, duplicate, variants, background, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

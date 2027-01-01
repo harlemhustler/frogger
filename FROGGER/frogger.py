@@ -39,10 +39,10 @@ def free_destination(path):
     return candidate
 
 
-def rembg_processor():
+def rembg_processor(model="u2net"):
     from rembg import new_session, remove
 
-    session = new_session("u2net")
+    session = new_session(model)
     return lambda data: remove(data, session=session)
 
 
