@@ -11,6 +11,13 @@
     const newStep = () => ({operation:'sort', progress:0, phase:'Ready', variantInitialized:false, variantMode:'auto', variantBackground:'preserve', variantSourceColor:'#1E50A0', colorEnabled:true, customEnabled:false, colorOpen:false, customOpen:false, colors:[...defaultSortColors], selected:new Set(defaultSelectedColors), custom:[], swatches:{}, source:null, destination:null, originals:null, inputBranch:'', result:null, originalsResult:null, completed:false, preview:null, slide:0});
     const steps = [newStep()];
     let active=0, running=false, message='', sourceRevision=0;
+    let savedScope='',saveTimer,restoring=false,pendingIdentity=null;
+    function saveChain(){clearTimeout(saveTimer);if(!savedScope||restoring)return;saveTimer=setTimeout(()=>window.GorgonFroggerState?.save(savedScope,{steps,active,savedAt:Date.now()}).catch(()=>{message='This browser could not save the chain locally. Keep this tab open.';}),500);}
+    async function restoreChain(identity){const scope=identity?.authenticated?identity.scope:'';if(scope===savedScope)return;if(running){pendingIdentity=identity;return;}const previous=savedScope;clearTimeout(saveTimer);savedScope=scope;if(!scope){if(previous&&!running){steps.splice(0,steps.length,newStep());active=0;message='';render();}return;}if(running)return;restoring=true;try{const snapshot=await window.GorgonFroggerState?.load(scope);if(savedScope!==scope)return;if(snapshot?.steps?.length&&snapshot.steps.length<=4){steps.splice(0,steps.length,...snapshot.steps);active=Math.min(snapshot.active||0,steps.length-1);for(const step of steps){step.selected=new Set(step.selected);for(const key of ['source','destination','originals'])if(step[key]){step[key].loading=false;step[key].entries=entriesFor(step[key].files||[]);}}if(steps.some(step=>['source','destination','originals'].some(key=>step[key]?.drive)))await window.GorgonFroggerDrive.prepareConnection?.();message='Restored your chain. Run Chain resumes unfinished operations.';}else if(previous){steps.splice(0,steps.length,newStep());active=0;message='';}}catch{}finally{restoring=false;render();}}
+    window.addEventListener('gorgon-studio-account',event=>{void restoreChain(event.detail)});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&savedScope)window.GorgonFroggerState?.save(savedScope,{steps,active,savedAt:Date.now()}).catch(()=>{});});
+    setTimeout(()=>{void restoreChain(window.GorgonStudioAccount)},0);
+
     const find=(panel, selector)=>panel.querySelector(selector);
     const sourceFor=index=>index ? (steps[index].inputBranch==='originals'?steps[index-1].originals:steps[index-1].destination) : steps[0].source;
     function invalidate(index){for(let i=index;i<steps.length;i++){steps[i].result=null;steps[i].originalsResult=null;steps[i].completed=false;steps[i].progress=0;steps[i].phase='Ready';for(const key of ['destination','originals'])if(steps[i][key]){release(steps[i][key]);steps[i][key].files=[];steps[i][key].entries=[];delete steps[i][key].exportFile;delete steps[i][key].exportFiles;delete steps[i][key].exportResult;delete steps[i][key].exportConfirmed;delete steps[i][key].exportJobId;}}}
@@ -32,7 +39,7 @@
         const step=steps[i],prefix='Operation '+(i+1)+': ';
         if(!labels[step.operation])return prefix+'choose an available operation.';
         if(!valid(step))return prefix+'select at least one color or enabled keyword.';
-        if(!realDestination(step.destination))return prefix+'choose a destination (Drive or Device).';
+        if(!realDestination(step.destination))return prefix+'choose a destination (Google Drive or Device).';
         if(step.operation==='duplicate'&&!realDestination(step.originals))return prefix+'choose the Originals destination.';
         if(i&&steps[i-1].operation==='duplicate'&&!['originals','duplicates'].includes(step.inputBranch))return prefix+'choose Originals or Duplicates as the chain source.';
       }
@@ -55,6 +62,7 @@
     }
     function syncDefaults(){for(let i=0;i<steps.length;i++){const step=steps[i];if(step.operation==='background'){const source=sourceFor(i);if(!step.destination||step.destination.current)step.destination=currentLocation(source,step.destination);continue;}if(step.operation!=='duplicate')continue;const source=sourceFor(i);if(!step.destination||step.destination.current)step.destination=currentLocation(source,step.destination,'Source');if(!step.originals||step.originals.current)step.originals=currentLocation(source,step.originals);}}
     function renderProgress(){
+      saveChain();
       const percent=Math.round(100*steps.reduce((sum,step)=>sum+(step.completed?1:step.progress||0),0)/steps.length),done=steps.filter(step=>step.completed).length;
       const currentIndex=steps.findIndex(step=>!step.completed),current=currentIndex>=0?steps[currentIndex]:null;
       for(const panel of panels){const host=find(panel,'[data-frogger-chain-progress]');if(!host)continue;host.hidden=steps.length<2&&!running&&!steps.some(step=>step.completed||step.progress>0);find(host,'[data-frogger-progress-heading]').textContent=steps.length>1?'Chain progress':'Operation progress';find(host,'[data-frogger-progress-percent]').textContent=percent+'%';const bar=find(host,'[role=progressbar]');bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',done+' of '+steps.length+' links complete. '+(current?.phase||'Complete'));find(host,'[data-frogger-progress-fill]').style.width=percent+'%';find(host,'[data-frogger-progress-phase]').textContent=current?'Link '+(currentIndex+1)+' / '+steps.length+' · '+labels[current.operation]+' · '+current.phase:'All '+steps.length+' links complete';const markers=find(host,'[data-frogger-progress-checkpoints]');markers.replaceChildren(...steps.map((step,index)=>{const item=document.createElement('li'),diamond=document.createElement('span'),number=document.createElement('b');item.style.left=((index+1)/steps.length*100)+'%';item.className=step.completed?'is-complete':running&&index===currentIndex?'is-current':'';item.setAttribute('aria-label','Link '+(index+1)+' '+labels[step.operation]+': '+(step.completed?'complete':step.phase));item.title='Link '+(index+1)+' · '+labels[step.operation];diamond.className='frogger-progress-cobra';diamond.innerHTML="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path fill=\"#D4AF37\" d=\"M4 29c-5-4 0-8 6-6l6 2c4 1 5-1 2-4l-4-4c-4-4-4-10 0-13 3-3 7-2 9 0l2 2h4l2 4-8 2-2 4c-2 3-1 4 2 7 4 6-2 10-10 8l-7-2c-3-1-4 1-2 2z\"/></svg>";number.textContent=step.completed?'✓':String(index+1);number.className='frogger-cobra-number';diamond.append(number);item.append(diamond);return item;}));}
@@ -209,6 +217,7 @@
           if(steps.every(step=>step.completed))return;let completedRun=false;running=true;render();
           try{
             if(!ready())throw Error(runBlocker());
+            if(steps.some(step=>!step.completed&&(step.destination?.drive||step.originals?.drive&&!step.originals.current)))await window.GorgonFroggerDrive.ensureConnection?.();
             for(let i=0;i<steps.length;i++){
               active=i;const current=steps[i],source=sourceFor(i);if(current.completed)continue;
               const rawFiles=i===0?source.files:(source?.files||[]);
@@ -237,7 +246,7 @@
             }
             message=steps.some(step=>step.destination.export||!step.originals?.current&&step.originals?.export)?'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'. Device outputs confirmed.':'Completed '+steps.length+' operation'+(steps.length===1?'':'s')+'.';
             completedRun=true;
-          }catch(error){steps[active].phase=error.name==='AbortError'?'Paused — confirm Device save to resume':'Stopped: '+error.message;message=error.message;}finally{running=false;renderProgress();}
+          }catch(error){steps[active].phase=error.name==='AbortError'?'Paused — confirm Device save to resume':'Stopped: '+error.message;message=error.message;}finally{running=false;renderProgress();if(pendingIdentity){const identity=pendingIdentity;pendingIdentity=null;void restoreChain(identity);}}
           if(completedRun){render();const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Frogger completion');const title=document.createElement('h2'),body=document.createElement('p'),done=document.createElement('button');title.textContent=steps.length>1?'Chain complete':'Operation complete';body.textContent=steps.length>1?'All '+steps.length+' operations finished. Your outputs are ready.':'Your operation finished. Output is ready.';done.type='button';done.textContent='Done';done.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove());dialog.append(title,body,done);document.body.append(dialog);dialog.showModal();}
         }
         render();

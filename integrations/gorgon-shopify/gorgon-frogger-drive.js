@@ -403,14 +403,14 @@
       status.setAttribute('role', 'status');
       let googleButton;
       const format=document.createElement('select');format.setAttribute('aria-label','Output format');
-      for(const [value,text] of [['auto','Default: Drive folder / Device ZIP'],['folder','Folder contents'],['zip','ZIP file']]){const option=document.createElement('option');option.value=value;option.textContent=text;format.append(option);}
+      for(const [value,text] of [['auto','Default: Google Drive folder / Device ZIP'],['folder','Folder contents'],['zip','ZIP file']]){const option=document.createElement('option');option.value=value;option.textContent=text;format.append(option);}
       format.value=existing?.outputFormat||'auto';
       const outputFormat=(device=false)=>format.value!=='auto'?format.value:device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder';
-      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'&&!options?.imagesOnly?['ZIP file']:[]),'Drive',...(kind==='source'&&options?.imagesOnly?['Paste']:[]),'Cancel']) {
+      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'&&!options?.imagesOnly?['ZIP file']:[]),'Google Drive',...(kind==='source'&&options?.imagesOnly?['Paste']:[]),'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
-        if (label === 'Drive') { googleButton = button; button.disabled = true; }
+        if (label === 'Google Drive') { googleButton = button; button.disabled = true; }
 
         button.addEventListener('click', async () => {
           try {
@@ -431,7 +431,7 @@
               }
               // Setup declares a Device output only. Each link chooses its own location after processing.
               resolve({device:true,export:true,outputFormat:outputFormat(true),name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
-            } else if (label === 'Drive') {
+            } else if (label === 'Google Drive') {
               button.disabled = true;
               await authorize();
               resolve({provider:'drive',...(kind==='destination'?{outputFormat:outputFormat()}:{})});
@@ -447,7 +447,7 @@
         dialog.append(button);
       }
       dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
-      if(kind==='destination'){const label=document.createElement('label');label.textContent='Save as';label.style.display='block';label.style.marginTop='12px';format.style.display='block';format.style.width='100%';format.style.marginTop='4px';label.append(format);dialog.append(label);const note=document.createElement('p');note.style.fontSize='14px';note.textContent='Choose a format, then a location. Drive folders contain browsable files. On iPad, folder contents saves individual files through the share sheet, without nested folders.';dialog.append(note);}
+      if(kind==='destination'){const label=document.createElement('label');label.textContent='Save as';label.style.display='block';label.style.marginTop='12px';format.style.display='block';format.style.width='100%';format.style.marginTop='4px';label.append(format);dialog.append(label);const note=document.createElement('p');note.style.fontSize='14px';note.textContent='Choose a format, then a location. Google Drive folders contain browsable files. On iPad, folder contents saves individual files through the share sheet, without nested folders.';dialog.append(note);}
       dialog.append(status);
       document.body.append(dialog);
       dialog.showModal();
@@ -465,11 +465,11 @@
     }
     if(destination.outputFormat==='folder'){
       const files=destination.exportFiles||[];
-      if(navigator?.share&&navigator.canShare?.({files})){await navigator.share({files,title:'Frogger files'});return {method:'share'};}
+      if(navigator?.share&&navigator.canShare?.({files})){await navigator.share({files});return {method:'share'};}
       if(files.length!==1)throw Error('This browser cannot save multiple individual files together. Select ZIP file or use a browser with folder access.');
       const url=URL.createObjectURL(files[0]),link=document.createElement('a');link.href=url;link.download=files[0].name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
     }
-    if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Frogger files'});return {method:'share'};}
+    if(navigator?.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return {method:'share'};}
     const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {method:'download'};
   }
   function confirmDeviceSave(destination,label){
@@ -842,5 +842,5 @@ async function* generateVariants(sourceFile,colors=DEFAULT_COLORS,selection={}) 
     }
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'background',outputFiles},archive);
   }
-  window.GorgonFroggerDrive = {sort, duplicate, variants, background, isTextArtifact, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+  window.GorgonFroggerDrive = {prepareConnection:prepare, ensureConnection:authorize, sort, duplicate, variants, background, isTextArtifact, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

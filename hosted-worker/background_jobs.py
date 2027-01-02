@@ -1,5 +1,5 @@
 """Small account-scoped, transient background queue. One image job runs at a time."""
-import re,time
+import re,time,gc,sys,ctypes
 from threading import Lock,Thread
 from uuid import uuid4
 from background import remove_background
@@ -28,6 +28,11 @@ def background_job(payload):
     def run():
         try:
             result=remove_background(payload)
+            # Release image/native allocator working pages before the next image.
+            gc.collect()
+            if sys.platform.startswith('linux'):
+                try:ctypes.CDLL(None).malloc_trim(0)
+                except (AttributeError,OSError):pass
             with _guard:_jobs[identifier].update(status='completed',result=result)
         except Exception:
             with _guard:_jobs[identifier].update(status='failed',error='Background removal failed. Retry with a supported image.')
