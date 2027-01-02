@@ -9,7 +9,8 @@ class QueueTests(unittest.TestCase):
   def processor(payload):entered.set();release.wait(2);return {'status':'completed','outputFiles':[{'path':'No Background/test_nobg.png','data':'fixture'}]}
   queue.remove_background=processor
   try:
-   value=server.run_sort({'operation':'background-start','accountScope':'a'*64,'files':[{'name':'test.png'}]});self.assertEqual(value['status'],'processing');self.assertTrue(entered.wait(1))
+   value=server.run_sort({'operation':'background-start','accountScope':'a'*64,'requestId':'test-retry','files':[{'name':'test.png'}]});self.assertEqual(value['status'],'processing');self.assertTrue(entered.wait(1))
+   retry=server.run_sort({'operation':'background-start','accountScope':'a'*64,'requestId':'test-retry','files':[{'name':'test.png'}]});self.assertEqual(retry['jobId'],value['jobId'])
    self.assertEqual(server.run_sort({'operation':'background-start','accountScope':'b'*64,'files':[{}]})['status'],'busy')
    denied=server.run_sort({'operation':'background-status','accountScope':'b'*64,'jobId':value['jobId']});self.assertEqual(denied['status'],'failed');self.assertNotIn('outputFiles',denied)
    release.set()

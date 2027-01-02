@@ -9,8 +9,8 @@ export function froggerBackgroundEdge(original){return {...original,async fetch(
  const authorization=request.headers.get('Authorization');if(!/^Bearer [\w-]{43}$/.test(authorization||''))return fail(401,'Sign in using the Gorgon navbar.');
  let stage='sign-in';
  try{
-  const session=await env.GORGON_ORIGIN.fetch(new Request('http://localhost:3000/api/auth/session',{headers:{Authorization:authorization,Origin:origin},signal:AbortSignal.timeout(15000),redirect:'manual'}));
-  if(!session.ok)return fail(session.status===401?401:503,'Gorgon sign-in verification is unavailable.');
+  let session;for(let attempt=0;attempt<3;attempt++){try{session=await env.GORGON_ORIGIN.fetch(new Request('http://localhost:3000/api/auth/session',{headers:{Authorization:authorization,Origin:origin},signal:AbortSignal.timeout(6000),redirect:'manual'}));if(session.ok||![502,503,504].includes(session.status))break;}catch(error){if(attempt===2)throw error;}if(attempt<2)await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));}
+  if(!session?.ok)return fail(session?.status===401?401:503,session?.status===401?'Sign in using the Gorgon navbar to continue. Your chain is still available.':'Gorgon sign-in verification is temporarily unavailable. Run again to resume the chain.');
   const account=await session.json();if(account.authenticated!==true||typeof account.email!=='string')return fail(401,'Sign in using the Gorgon navbar.');
   stage='upload';if(!request.headers.get('Content-Type')?.startsWith('application/json'))return fail(415,'Use application/json.');
   if(Number(request.headers.get('Content-Length')||0)>12*1024*1024)return fail(413,'Upload exceeds12MiB.');
@@ -21,7 +21,7 @@ export function froggerBackgroundEdge(original){return {...original,async fetch(
   const status=payload.operation==='background-status';
   if(status?!/^[a-f0-9-]{36}$/.test(payload.jobId||''):payload.operation!=='background'||!Array.isArray(payload.files)||payload.files.length!==1)return fail(400,'Process one background image per request.');
   const accountScope=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(account.email.trim().toLowerCase())))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
-  stage='processing';const upstream=await env.GORGON_ORIGIN.fetch(new Request('http://localhost:3000/api/bots/frogger/run',{method:'POST',headers:{Authorization:'Bearer '+env.JOBBOT_RECORDS_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(status?{operation:'background-status',jobId:payload.jobId,accountScope}:{operation:'background-start',files:payload.files,accountScope}),signal:AbortSignal.timeout(20000),redirect:'manual'}));
+  stage='processing';const upstream=await env.GORGON_ORIGIN.fetch(new Request('http://localhost:3000/api/bots/frogger/run',{method:'POST',headers:{Authorization:'Bearer '+env.JOBBOT_RECORDS_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(status?{operation:'background-status',jobId:payload.jobId,accountScope}:{operation:'background-start',files:payload.files,accountScope,requestId:/^[a-f0-9-]{36}$/.test(payload.requestId||'')?payload.requestId:undefined}),signal:AbortSignal.timeout(20000),redirect:'manual'}));
   return new Response(upstream.body,{status:upstream.status,headers});
  }catch{return fail(503,stage==='sign-in'?'Gorgon sign-in verification is unavailable.':stage==='upload'?'Background image upload could not be read.':'Background processor is unavailable. Retry shortly.');}
  }};}

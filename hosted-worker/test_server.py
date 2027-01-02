@@ -21,6 +21,7 @@ class SortTests(unittest.TestCase):
             ]})
             self.assertEqual(result["sorted"], len(batch))
             with ZipFile(BytesIO(base64.b64decode(result["archive"]))) as archive:
+                self.assertFalse(any(name.lower().endswith((".txt", ".json", ".log")) for name in archive.namelist()))
                 for color in batch:
                     self.assertIn(color + "/art_" + color.replace(" ", "_") + ".png", archive.namelist())
 

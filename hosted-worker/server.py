@@ -113,7 +113,7 @@ def run_sort(payload):
                     zipped.write(file, relative)
                     entries.append(relative)
             summary = {"sorted": len(report["sorted"]), "unsorted": len(report["skipped"]), "entries": entries}
-            zipped.writestr("frogger-report.json", json.dumps(summary, indent=2))
+
         return {"jobId": str(uuid4()), "status": "completed", **summary,
                 "archive": base64.b64encode(archive.getvalue()).decode("ascii")}
 

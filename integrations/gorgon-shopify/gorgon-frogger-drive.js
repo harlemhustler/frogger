@@ -300,7 +300,10 @@
     });
     return created.id;
   }
+  const isTextArtifact=file=>{const name=String(file.path||file.name||'').split('/').pop();return file.type==='text/plain'||/\.(txt|text|log)$/i.test(name)||/^(text|frogger[-_]report(?:\.json)?)$/i.test(name);};
+  function cleanOutput(result){const files=result.outputFiles||[];const clean=files.filter(file=>!isTextArtifact(file));if(clean.length!==files.length){result.outputFiles=clean;delete result.archive;delete result.packagedResult;delete result.exportFile;delete result.exportFiles;}return result;}
   async function save(result, destination, progress) {
+    cleanOutput(result);
     if (!destination?.drive || !destination.id) throw Error('Choose a Google Drive destination first.');
     if(destination.outputFormat==='zip'){const packed=await archiveResult(result);return save(packed,{...destination,outputFormat:'folder',current:false},progress);}
     result.driveReceipts ||= {};
@@ -368,10 +371,10 @@
         } else {
           if (existing.status !== 404) await responseData(existing);
           const boundary = 'frogger_' + crypto.randomUUID();
-          const metadata = {id:receipt.id, name:receipt.name, ...(/\.zip$/i.test(receipt.name)?{mimeType:'application/zip'}:{}), parents:[parent], appProperties:{froggerJob:result.jobId, froggerSha256:digest}};
+          const metadata = {id:receipt.id, name:receipt.name, mimeType:/\.png$/i.test(receipt.name)?'image/png':/\.jpe?g$/i.test(receipt.name)?'image/jpeg':/\.webp$/i.test(receipt.name)?'image/webp':/\.zip$/i.test(receipt.name)?'application/zip':'application/octet-stream', parents:[parent], appProperties:{froggerJob:result.jobId, froggerSha256:digest}};
           const body = new Blob([
             '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
-            JSON.stringify(metadata), '\r\n--' + boundary + '\r\nContent-Type: application/octet-stream\r\n\r\n',
+            JSON.stringify(metadata), '\r\n--' + boundary + '\r\nContent-Type: '+metadata.mimeType+'\r\n\r\n',
             bytes, '\r\n--' + boundary + '--',
           ], {type:'multipart/related; boundary=' + boundary});
           const uploaded = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,parents,appProperties', {
@@ -387,6 +390,7 @@
     }
     return saved;
   }
+  function pasteImages(){return new Promise(resolve=>{const dialog=document.createElement('dialog');dialog.className='frogger-browser frogger-provider';dialog.setAttribute('aria-label','Paste screenshot');const title=document.createElement('h3');title.textContent='Paste screenshot';const input=document.createElement('textarea');input.placeholder='Paste an image here (Ctrl/⌘+V or touch and hold).';input.setAttribute('aria-label','Paste screenshot here');const status=document.createElement('p');status.setAttribute('role','status');const accept=files=>{const images=files.filter(file=>/^image\/(png|jpeg|webp)$/.test(file.type));if(!images.length){status.textContent='Paste a PNG, JPEG or WebP image.';return;}resolve(images.map((file,index)=>new File([file],file.name||'Screenshot_'+Date.now()+'_'+index+'.png',{type:file.type})));dialog.close();};input.addEventListener('paste',event=>{event.preventDefault();accept([...event.clipboardData.items].filter(item=>item.kind==='file').map(item=>item.getAsFile()).filter(Boolean));});const read=document.createElement('button');read.type='button';read.textContent='Paste from clipboard';read.onclick=async()=>{try{const items=await navigator.clipboard.read(),files=[];for(const item of items){const type=item.types.find(type=>/^image\/(png|jpeg|webp)$/.test(type));if(type)files.push(await item.getType(type));}if(dialog.open)accept(files);}catch{status.textContent='Use the paste field above to paste your screenshot.';input.focus();}};const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{resolve(null);dialog.remove();});dialog.append(title,input,read,cancel,status);document.body.append(dialog);dialog.showModal();input.focus();});}
   function chooseSource(onDevice,options=null) {
     return chooseDestination('source',onDevice,null,options);
   }
@@ -401,17 +405,17 @@
       const format=document.createElement('select');format.setAttribute('aria-label','Output format');
       for(const [value,text] of [['auto','Default: Drive folder / Device ZIP'],['folder','Folder contents'],['zip','ZIP file']]){const option=document.createElement('option');option.value=value;option.textContent=text;format.append(option);}
       format.value=existing?.outputFormat||'auto';
-      const outputFormat=(device=false)=>options?.foldersOnly?(device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder'):format.value!=='auto'?format.value:device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder';
-      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'&&!options?.imagesOnly?['ZIP file']:[]),'Google Drive','Cancel']) {
+      const outputFormat=(device=false)=>format.value!=='auto'?format.value:device&&typeof window.showDirectoryPicker!=='function'&&!window.FroggerNative?'zip':'folder';
+      for (const label of [...(options?.allowCurrent?[options.currentLabel||'Current']:[]),'Device',...(kind==='source'&&!options?.imagesOnly?['ZIP file']:[]),'Drive',...(kind==='source'&&options?.imagesOnly?['Paste']:[]),'Cancel']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
-        if (label === 'Google Drive') { googleButton = button; button.disabled = true; }
+        if (label === 'Drive') { googleButton = button; button.disabled = true; }
 
         button.addEventListener('click', async () => {
           try {
             if(options?.allowCurrent&&label===(options.currentLabel||'Current')){resolve({provider:'current',outputFormat:outputFormat()});dialog.close();return;}
-            if(label==='ZIP file'){onDevice?.('zip');resolve({provider:'device'});dialog.close();return;}
+            if(label==='Paste'){const files=await pasteImages();if(files){resolve({provider:'paste',files});dialog.close();}return;}if(label==='ZIP file'){onDevice?.('zip');resolve({provider:'device'});dialog.close();return;}
             if (label === 'Device') {
               if (window.FroggerNative) {
                 const folder = await window.FroggerNative.chooseDirectory({mode:kind});
@@ -427,7 +431,7 @@
               }
               // Setup declares a Device output only. Each link chooses its own location after processing.
               resolve({device:true,export:true,outputFormat:outputFormat(true),name:'Device · confirm during run',path:'Device / location chosen during execution'});dialog.close();return;
-            } else if (label === 'Google Drive') {
+            } else if (label === 'Drive') {
               button.disabled = true;
               await authorize();
               resolve({provider:'drive',...(kind==='destination'?{outputFormat:outputFormat()}:{})});
@@ -443,7 +447,7 @@
         dialog.append(button);
       }
       dialog.addEventListener('close', () => { resolve(null); dialog.remove(); });
-      if(kind==='destination'&&!options?.foldersOnly){const label=document.createElement('label');label.textContent='Save as';label.style.display='block';label.style.marginTop='12px';format.style.display='block';format.style.width='100%';format.style.marginTop='4px';label.append(format);dialog.append(label);const note=document.createElement('p');note.style.fontSize='14px';note.textContent='Choose a format, then a location. Drive folders contain browsable files. On iPad, folder contents saves individual files through the share sheet, without nested folders.';dialog.append(note);}
+      if(kind==='destination'){const label=document.createElement('label');label.textContent='Save as';label.style.display='block';label.style.marginTop='12px';format.style.display='block';format.style.width='100%';format.style.marginTop='4px';label.append(format);dialog.append(label);const note=document.createElement('p');note.style.fontSize='14px';note.textContent='Choose a format, then a location. Drive folders contain browsable files. On iPad, folder contents saves individual files through the share sheet, without nested folders.';dialog.append(note);}
       dialog.append(status);
       document.body.append(dialog);
       dialog.showModal();
@@ -484,6 +488,7 @@
     });
   }
   async function saveDevice(result, destination, progress = () => {}) {
+    cleanOutput(result);
     if(destination.export)destination.exportResult=result;
     if(destination.outputFormat==='zip'&&!destination.export)return saveDevice(await archiveResult(result),{...destination,outputFormat:'folder'},progress);
     if(destination.export&&destination.outputFormat==='folder'){
@@ -575,6 +580,7 @@
     return result.packagedResult;
   }
   async function finishResult(result, archive) {
+    cleanOutput(result);
     const outputFiles=result.outputFiles;
     if (archive) {
       // ZIP STORE preserves original bytes, without a network dependency.
@@ -602,6 +608,7 @@
     return result;
   }
 
+  criteriaStyle.textContent+=".gorgon-frogger .frogger-progress-cobra{display:block;position:relative;width:34px;height:34px;transform:none;background:transparent}.frogger-progress-cobra svg{width:100%;height:100%;overflow:visible}.frogger-cobra-number{position:absolute;left:3px;bottom:0;font:700 9px Arial;color:#f5df96;text-shadow:0 1px #062c20}.gorgon-frogger li.is-current .frogger-progress-cobra{filter:drop-shadow(0 0 3px #00ad70)}.gorgon-frogger .frogger-progress-rail{margin-top:19px;margin-bottom:18px}";
   // BEGIN RECOVERED VARIANTS
 // Pure RGBA processing. No DOM, dependencies, credentials, or model assets.
 const DEFAULT_COLORS = Object.freeze([
@@ -822,11 +829,11 @@ async function* generateVariants(sourceFile,colors=DEFAULT_COLORS,selection={}) 
   async function background(files,archive=false,progress=()=>{}) {
     let token;try{token=sessionStorage.getItem('gorgon-account-session-v1');}catch{}
     if(!token)throw Error('Sign in using the Gorgon navbar to remove backgrounds.');
-    const send=async body=>{const response=await fetch('https://g0rg0n1t3-auth.gorgon-dashboard.workers.dev/api/account/frogger/background',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',signal:AbortSignal.timeout(25000)});const value=await response.json();if(!response.ok)throw Error(value.error||'Background removal failed.');if(token!==sessionStorage.getItem('gorgon-account-session-v1'))throw Error('Gorgon account changed.');return value;};
+    const send=async body=>{let response;for(let attempt=0;attempt<3;attempt++){try{response=await fetch('https://g0rg0n1t3-auth.gorgon-dashboard.workers.dev/api/account/frogger/background',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',signal:AbortSignal.timeout(45000)});if(![502,503,504].includes(response.status)||attempt===2)break;}catch(error){if(attempt===2)throw error;}await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));}const value=await response.json();if(!response.ok)throw Error(value.error||'Background removal failed.');if(token!==sessionStorage.getItem('gorgon-account-session-v1'))throw Error('Gorgon account changed.');return value;};
     const outputFiles=[];let done=0;
     for(const file of files){let result;const pending=backgroundJobs.get(file);
-      if(pending?.token===token)result={jobId:pending.id,status:'processing'};
-      else {let binary='';const bytes=new Uint8Array(await file.arrayBuffer());for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));result=await send({operation:'background',files:[{name:file.name,data:btoa(binary)}]});if(result.jobId)backgroundJobs.set(file,{token,id:result.jobId});}
+      if(pending?.token===token&&pending.id)result={jobId:pending.id,status:'processing'};
+      else {let binary='';const bytes=new Uint8Array(await file.arrayBuffer());for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));const requestId=pending?.requestId||crypto.randomUUID();backgroundJobs.set(file,{token,requestId});result=await send({operation:'background',requestId,files:[{name:file.name,data:btoa(binary)}]});if(result.jobId)backgroundJobs.set(file,{token,id:result.jobId,requestId:backgroundJobs.get(file)?.requestId});}
       const deadline=Date.now()+10*60*1000;
       while(['processing','queued'].includes(result.status)){if(Date.now()>deadline)throw Error('Background processing is taking longer than expected. Run again to check the same image job.');await new Promise(resolve=>setTimeout(resolve,1500));result=await send({operation:'background-status',jobId:result.jobId});}
       if(result.status!=='completed'||!result.outputFiles?.length){backgroundJobs.delete(file);throw Error(result.error||'Background removal returned no images.');}
@@ -835,5 +842,5 @@ async function* generateVariants(sourceFile,colors=DEFAULT_COLORS,selection={}) 
     }
     return finishResult({jobId:crypto.randomUUID(),status:'completed',kind:'background',outputFiles},archive);
   }
-  window.GorgonFroggerDrive = {sort, duplicate, variants, background, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
+  window.GorgonFroggerDrive = {sort, duplicate, variants, background, isTextArtifact, palette, confirmDeviceSave, exportDevice, readFolder, chooseFolder, chooseSource, chooseDestination, readSource, save, saveDevice};
 })();

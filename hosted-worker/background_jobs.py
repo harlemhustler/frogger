@@ -17,10 +17,14 @@ def background_job(payload):
             if not job or job['scope']!=scope:return {'status':'failed','error':'This background job is unavailable. Run the operation again.'}
             return {'jobId':job['id'],'status':job['status'],**(job.get('result') or {}),**({'error':job['error']} if job.get('error') else {})}
         if payload.get('operation')!='background-start' or not isinstance(payload.get('files'),list) or len(payload['files'])!=1:raise ValueError('Process one image at a time')
+        request_id=payload.get('requestId')
+        if request_id:
+            for job in _jobs.values():
+                if job['scope']==scope and job.get('requestId')==request_id:return {'jobId':job['id'],'status':job['status'],**(job.get('result') or {})}
         if any(job['status']=='processing' for job in _jobs.values()):return {'status':'busy','error':'Another background image is processing. Retry shortly.'}
         if len(_jobs)>=4:
             oldest=min(_jobs,key=lambda key:_jobs[key]['created']);del _jobs[oldest]
-        identifier=str(uuid4());_jobs[identifier]={'id':identifier,'scope':scope,'status':'processing','created':now}
+        identifier=str(uuid4());_jobs[identifier]={'id':identifier,'scope':scope,'requestId':request_id,'status':'processing','created':now}
     def run():
         try:
             result=remove_background(payload)
