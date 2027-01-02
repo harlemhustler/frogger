@@ -608,7 +608,7 @@
     return result;
   }
 
-  criteriaStyle.textContent+=".gorgon-frogger .frogger-progress-cobra{display:block;position:relative;width:34px;height:34px;transform:none;background:transparent}.frogger-progress-cobra svg{width:100%;height:100%;overflow:visible}.frogger-cobra-number{position:absolute;left:3px;bottom:0;font:700 9px Arial;color:#f5df96;text-shadow:0 1px #062c20}.gorgon-frogger li.is-current .frogger-progress-cobra{filter:drop-shadow(0 0 3px #00ad70)}.gorgon-frogger .frogger-progress-rail{margin-top:19px;margin-bottom:18px}";
+  criteriaStyle.textContent+=".gorgon-frogger .frogger-progress-cobra{display:block;position:relative;width:22px;height:22px;transform:none;background:transparent}.frogger-progress-cobra svg{width:100%;height:100%;overflow:visible}.frogger-cobra-number{position:absolute;left:-2px;bottom:-2px;font:700 8px Arial;color:#f5df96;text-shadow:0 1px #062c20}.gorgon-frogger li.is-current .frogger-progress-cobra{filter:drop-shadow(0 0 3px #00ad70)}.gorgon-frogger .frogger-progress-rail{margin-top:13px;margin-bottom:12px}";
   // BEGIN RECOVERED VARIANTS
 // Pure RGBA processing. No DOM, dependencies, credentials, or model assets.
 const DEFAULT_COLORS = Object.freeze([
